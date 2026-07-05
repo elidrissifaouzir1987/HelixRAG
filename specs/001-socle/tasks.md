@@ -17,7 +17,7 @@
 - [x] T007 packages/core/src/helixrag_core/db.py (engine async, session factory, Base, naming convention) + models/ : user.py, collection.py (Collection + CollectionMember), audit.py conformes à data-model.md (types portables SQLite/Postgres)
 - [x] T008 packages/core/src/helixrag_core/security.py : argon2id hash/verify, JWT HS256 encode/decode (sub, role, exp, iat, jti), génération refresh token opaque + SHA-256
 - [x] T009 Initialiser alembic dans apps/api/alembic/ (env async) + migration 0001 (users, refresh_sessions, collections, collection_members, audit_log) ; vérif offline `alembic upgrade head --sql`
-- [x] T010 apps/api/src/helixrag_api/main.py : app factory FastAPI (root_path /api, OpenAPI /api/docs), lifespan (init DB + bootstrap admin idempotent R7), CORS, handlers d'erreurs → enveloppe R8, slowapi ; + deps.py (session, current_user, require_role)
+- [x] T010 apps/api/src/helixrag_api/main.py : app factory FastAPI (root_path /api, OpenAPI /api/docs), lifespan (init DB + bootstrap admin idempotent R7), CORS, handlers d'erreurs → enveloppe R8, rate-limit maison (R5) ; + deps.py (session, current_user, require_role)
 
 ## Phase 3 : US1 — Se connecter et accéder à l'application (P1) 🎯 MVP
 
@@ -57,9 +57,9 @@
 
 ## Phase 6 : Polish
 
-- [ ] T028 [P] Audit accessibilité login + shell (contrastes tokens, parcours clavier, aria) — corrections incluses (SC-005)
-- [ ] T029 [P] Relecture croisée spec ↔ implémentation (`/speckit-analyze`), rapport fait/reste-à-faire, mise à jour docs/architecture.md si écarts
-- [ ] T030 Commits propres par phase + merge FF `001-socle` → `main` local après verte finale
+- [x] T028 [P] Audit accessibilité login + shell (contrastes tokens, parcours clavier, aria) — corrections incluses (SC-005)
+- [x] T029 [P] Relecture croisée spec ↔ implémentation (`/speckit-analyze`), rapport fait/reste-à-faire, mise à jour docs/architecture.md si écarts
+- [x] T030 Commits propres par phase + merge FF `001-socle` → `main` local après verte finale
 
 ## Dependencies & Parallel
 

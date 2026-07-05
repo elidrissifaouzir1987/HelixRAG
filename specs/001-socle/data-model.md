@@ -23,7 +23,7 @@ désactivation → révocation immédiate de toutes ses `refresh_sessions`.
 | user_id | UUID FK users | index, cascade delete |
 | token_hash | str | SHA-256 du refresh token (jamais le token en clair) |
 | family_id | UUID | famille de rotation |
-| expires_at | datetime | access 15 min / refresh 7 j (config) |
+| expires_at | datetime | refresh 7 j (config) |
 | revoked_at | datetime? | null = valide |
 
 Règles : rotation à chaque `/auth/refresh` (ancienne ligne révoquée, nouvelle émise,
