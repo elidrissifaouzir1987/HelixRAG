@@ -73,6 +73,12 @@ def should_trigger_web(
         return True
     if not web_enabled:
         return False
+    # Bascule automatique par défaut : le corpus n'a RIEN retenu (échelle du
+    # reranker : une table pertinente ≈ 0,01 — un seuil absolu élevé déclencherait
+    # le web sur des réponses internes valides, vu en live). Le seuil reste un
+    # réglage avancé (0.0 = désactivé).
+    if not passages:
+        return True
     top_score = max((p.score for p in passages), default=0.0)
     return top_score < settings.web_confidence_threshold
 

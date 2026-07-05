@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     # Seuil de confiance sous lequel la bascule web se déclenche (si web activé) :
     # si le meilleur score post-rerank < ce seuil ET conversation.web_enabled ET un
     # provider web configuré → recherche web. Échelle du score cross-encoder (rerank).
-    web_confidence_threshold: float = Field(default=0.15, ge=0.0, le=1.0)
+    web_confidence_threshold: float = Field(default=0.0, ge=0.0, le=1.0)
     # Nombre maximum de pages web récupérées et lues par bascule (fetch parallèle).
     web_max_results: int = Field(default=5, ge=1, le=20)
     # Timeout par page web (fetch httpx) — borne l'edge case « page énorme ».

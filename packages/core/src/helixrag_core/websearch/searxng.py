@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from helixrag_core.websearch.fetch import USER_AGENT
 from helixrag_core.websearch.provider import WebResult, WebSearchError
 
 
@@ -28,7 +29,9 @@ class SearxngProvider:
     async def search(self, query: str, max_results: int) -> list[WebResult]:
         params = {"q": query, "format": "json"}
         try:
-            async with httpx.AsyncClient(timeout=self._timeout) as client:
+            async with httpx.AsyncClient(
+                timeout=self._timeout, headers={"User-Agent": USER_AGENT}
+            ) as client:
                 response = await client.get(f"{self._base_url}/search", params=params)
                 response.raise_for_status()
                 payload = response.json()

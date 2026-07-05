@@ -17,7 +17,8 @@ async def test_get_web_settings_default_admin(client: httpx.AsyncClient) -> None
     assert body["provider"] == "none"
     assert body["has_brave_key"] is False
     assert "brave_api_key" not in body
-    assert body["confidence_threshold"] == pytest.approx(0.15)
+    # Défaut 0.0 : bascule auto seulement si le corpus n'a rien retenu.
+    assert body["confidence_threshold"] == pytest.approx(0.0)
     assert body["max_results"] == 5
 
 

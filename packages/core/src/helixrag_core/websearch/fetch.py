@@ -61,6 +61,13 @@ def _extract(html: str, url: str) -> tuple[str, str] | None:
     return title, text.strip()
 
 
+# Certains sites (Wikipedia…) refusent les User-Agents par défaut des clients HTTP.
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+
 async def fetch_page(
     url: str, *, timeout_s: float, max_chars: int
 ) -> FetchedPage | None:
@@ -73,7 +80,8 @@ async def fetch_page(
     timeout = httpx.Timeout(timeout_s, connect=min(timeout_s, 5.0))
     try:
         async with httpx.AsyncClient(
-            timeout=timeout, follow_redirects=True
+            timeout=timeout, follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
         ) as client:
             response = await client.get(url)
             response.raise_for_status()
