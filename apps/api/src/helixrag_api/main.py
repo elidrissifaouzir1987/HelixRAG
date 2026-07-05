@@ -196,6 +196,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = resolved
     app.state.login_limiter = SlidingWindowLimiter(max_events=5, window_seconds=60)
+    # Refresh : légitime en rafale (rechargements, requêtes parallèles, blob fetch)
+    # — limiteur dédié bien plus large (le 429 sur refresh casse l'UX, vu en live).
+    app.state.refresh_limiter = SlidingWindowLimiter(max_events=60, window_seconds=60)
 
     app.add_middleware(
         CORSMiddleware,

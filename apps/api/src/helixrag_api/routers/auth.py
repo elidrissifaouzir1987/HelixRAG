@@ -55,7 +55,7 @@ async def refresh(
     token = request.cookies.get(REFRESH_COOKIE)
     if not token:
         raise InvalidTokenError()
-    request.app.state.login_limiter.check(f"refresh:ip:{_client_ip(request)}")
+    request.app.state.refresh_limiter.check(f"refresh:ip:{_client_ip(request)}")
     pair = await auth_service.refresh(session, settings, refresh_token=token)
     _set_refresh_cookie(response, pair.refresh_token, settings)
     return TokenOut(access_token=pair.access_token, user=UserOut.model_validate(pair.user))
