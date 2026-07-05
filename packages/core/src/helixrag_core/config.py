@@ -73,6 +73,17 @@ class Settings(BaseSettings):
     # échanges sont écartés au-delà — troncature contrôlée, edge case 003).
     chat_history_max_chars: int = Field(default=24000, ge=1000)
 
+    # ── Graphe & recherche approfondie (004) ──
+    # NOTE 004-graphe : deep_search_max_steps est aussi requis par graph/ (agent
+    # backend). Défini ici par l'agent deep search (T010) ; si l'agent backend
+    # l'ajoute aussi, garder UNE seule définition. graph_max_nodes attendu par T002.
+    # Plafond d'étapes d'une recherche approfondie (R3, plan.md — défaut 6).
+    deep_search_max_steps: int = Field(default=6, ge=1, le=20)
+    # Nombre max de passages accumulés au fil du plan avant la synthèse (R3).
+    deep_search_max_passages: int = Field(default=24, ge=1)
+    # Plafond de nœuds affichés par l'écran Graphe (T002/T008 — défaut 400).
+    graph_max_nodes: int = Field(default=400, ge=1)
+
     @field_validator("database_url")
     @classmethod
     def _database_url_not_empty(cls, value: str) -> str:

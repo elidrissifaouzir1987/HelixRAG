@@ -188,7 +188,70 @@ async def generate_response(
         yield ("done", {"message_id": mid, "state": "complete"})
         return
 
-    # ── Assemblage du prompt (passages numérotés en données) ──
+    # Émet les citations FOURNIES avant le texte (panneau sources immédiat).
+    yield (
+        "citations",
+        {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
+    )
+
+    # ── Synthèse citée (chemin factorisé, réutilisé par la recherche approfondie) ──
+    answer, stream_error = None, None
+    async for kind, payload in stream_cited_answer(
+        deps,
+        conversation,
+        question,
+        passages,
+        assistant_message=assistant_message,
+        message_id=mid,
+    ):
+        if kind == "__error__":
+            stream_error = str(payload)
+        elif kind == "__answer__":
+            answer = str(payload)
+        else:
+            yield (kind, payload)  # type: ignore[misc]
+
+    if stream_error is not None:
+        yield (
+            "error",
+            {"code": "provider_error", "message": stream_error, "message_id": mid},
+        )
+        yield ("done", {"message_id": mid, "state": "interrupted"})
+        return
+
+    # ── Suggestions de suivi (omises si échec) ──
+    suggestions = await generate_suggestions(
+        deps.aux_provider, conversation.model_id, question, answer or ""
+    )
+    if suggestions:
+        yield ("suggestions", {"items": suggestions})
+
+    await _maybe_title(deps, conversation, question, is_first_exchange)
+    yield ("done", {"message_id": mid, "state": "complete"})
+
+
+async def stream_cited_answer(
+    deps: ChatDeps,
+    conversation: Conversation,
+    question: str,
+    passages: list[RetrievedPassage],
+    *,
+    assistant_message: Message,
+    message_id: str,
+) -> AsyncIterator[tuple[str, object]]:
+    """Streame une réponse SOURCÉE à partir de `passages` déjà retenus (R5, FR-014).
+
+    Cœur commun du chat standard ET de la synthèse de recherche approfondie :
+    - assemble le prompt (passages numérotés en données, jamais dans le système) ;
+    - streame les `delta` puis résout les citations serveur et persiste `Citation`s ;
+    - fixe l'usage + l'état COMPLETE du message.
+
+    Émet des événements SSE réels `(delta|citations_final|usage, data)` PLUS deux
+    marqueurs internes non-SSE : `("__answer__", texte)` en cas de succès, ou
+    `("__error__", message)` sur coupure provider (l'appelant décide de la
+    finalisation error/interrupted, unifiée entre chat direct et deep search).
+    L'appelant a déjà émis l'événement `citations` (panneau sources)."""
+    session = deps.session
     prompt_passages = [
         PromptPassage(
             rank=i + 1,
@@ -200,12 +263,6 @@ async def generate_response(
     ]
     rank_to_passage = {i + 1: p for i, p in enumerate(passages)}
 
-    # Émet les citations FOURNIES avant le texte (panneau sources immédiat).
-    yield (
-        "citations",
-        {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
-    )
-
     history = truncate_history(
         await _history(session, conversation.id), deps.settings.chat_history_max_chars
     )
@@ -215,7 +272,6 @@ async def generate_response(
         history = history[:-1]
     provider_messages = [*history, ChatMessage(role="user", content=user_message)]
 
-    # ── Stream du provider ──
     collected: list[str] = []
     input_tokens = 0
     output_tokens = 0
@@ -226,7 +282,7 @@ async def generate_response(
         ):
             if isinstance(event, DeltaEvent):
                 collected.append(event.text)
-                yield ("delta", {"text": event.text, "message_id": mid})
+                yield ("delta", {"text": event.text, "message_id": message_id})
             elif isinstance(event, UsageEvent):
                 input_tokens = event.usage.input_tokens
                 output_tokens = event.usage.output_tokens
@@ -242,27 +298,11 @@ async def generate_response(
     if stream_error is not None:
         # Partiel conservé, message marqué interrompu (SC-008) — relançable.
         assistant_message.state = MessageState.INTERRUPTED
-        yield (
-            "error",
-            {"code": "provider_error", "message": stream_error, "message_id": mid},
-        )
-        yield ("done", {"message_id": mid, "state": "interrupted"})
+        yield ("__error__", stream_error)
         return
 
-    # ── Résolution des citations côté serveur (R5) ──
     cited_ranks = resolve_cited_ranks(answer, set(rank_to_passage))
-    for rank, passage in rank_to_passage.items():
-        session.add(
-            Citation(
-                message_id=assistant_message.id,
-                chunk_id=passage.chunk_id,
-                rank=rank,
-                score=passage.score,
-                snippet=passage.snippet,
-                version_no=passage.version_no,
-                was_cited=rank in cited_ranks,
-            )
-        )
+    _persist_citations(session, assistant_message, rank_to_passage, cited_ranks)
 
     cost = estimate_cost_usd(conversation.model_id, input_tokens, output_tokens)
     assistant_message.usage = {
@@ -272,29 +312,17 @@ async def generate_response(
     }
     assistant_message.state = MessageState.COMPLETE
 
-    yield (
-        "citations_final",
-        {"cited_ranks": sorted(cited_ranks), "message_id": mid},
-    )
+    yield ("citations_final", {"cited_ranks": sorted(cited_ranks), "message_id": message_id})
     yield (
         "usage",
         {
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "cost_usd": round(cost, 6),
-            "message_id": mid,
+            "message_id": message_id,
         },
     )
-
-    # ── Suggestions de suivi (omises si échec) ──
-    suggestions = await generate_suggestions(
-        deps.aux_provider, conversation.model_id, question, answer
-    )
-    if suggestions:
-        yield ("suggestions", {"items": suggestions})
-
-    await _maybe_title(deps, conversation, question, is_first_exchange)
-    yield ("done", {"message_id": mid, "state": "complete"})
+    yield ("__answer__", answer)
 
 
 async def _maybe_title(

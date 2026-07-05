@@ -3,15 +3,20 @@ import type {
   CitationOut,
   CollectionOut,
   ConnectorOut,
+  ContradictionsOut,
   ConversationOut,
   DocumentDetailOut,
   DocumentOut,
+  EntityDetailOut,
+  GraphOut,
   IngestJobOut,
   MessageOut,
   ModelOut,
   ProviderOut,
+  RelatedOut,
   SourceOut,
   SourceRunOut,
+  TimelineOut,
   TranscriptOut,
   UserOut,
 } from '../lib/types';
@@ -446,3 +451,130 @@ export const connectors: ConnectorOut[] = [
     },
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/* 004-graphe                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Graphe démo : deux entités (une personne très connectée, un projet) + un document. */
+export const graphData: GraphOut = {
+  nodes: [
+    { id: 'e-alice', kind: 'entity', label: 'Alice Martin', entity_kind: 'personne', degree: 5 },
+    { id: 'e-omniscia', kind: 'entity', label: 'Omniscia', entity_kind: 'projet', degree: 3 },
+    { id: 'd-1', kind: 'document', label: 'Rapport annuel 2025', doc_type: 'pdf', degree: 2 },
+  ],
+  edges: [
+    { src: 'd-1', dst: 'e-alice', relation: 'mentionne', weight: 2 },
+    { src: 'e-alice', dst: 'e-omniscia', relation: 'co_occurre', weight: 1 },
+  ],
+  truncated: false,
+  total_nodes: 3,
+};
+
+/** Graphe tronqué (plafond d'affichage atteint) pour tester le bandeau. */
+export const graphTruncated: GraphOut = {
+  ...graphData,
+  truncated: true,
+  total_nodes: 900,
+};
+
+/** Graphe vide (corpus jamais enrichi) pour l'état vide + CTA extraction. */
+export const graphEmpty: GraphOut = {
+  nodes: [],
+  edges: [],
+  truncated: false,
+  total_nodes: 0,
+};
+
+/** Détail d'une entité : alias, degré, mentions ancrées, documents liés. */
+export const entityDetail: EntityDetailOut = {
+  entity: {
+    id: 'e-alice',
+    name: 'Alice Martin',
+    kind: 'personne',
+    aliases: ['A. Martin', 'Alice M.'],
+    degree: 5,
+  },
+  mentions: [
+    {
+      chunk_id: 'ch-1',
+      document_id: 'd-1',
+      document_title: 'Rapport annuel 2025',
+      snippet: 'Alice Martin a présenté les résultats du quatrième trimestre.',
+      section_path: ['Résultats', 'Synthèse'],
+      page: 7,
+      t0: null,
+    },
+  ],
+  documents: [
+    { id: 'd-1', title: 'Rapport annuel 2025', doc_type: 'pdf', mention_count: 3 },
+  ],
+};
+
+/** Chronologie d'une entité, deux entrées datées groupées par document. */
+export const entityTimeline: TimelineOut = {
+  items: [
+    {
+      date: '2025-01-15T00:00:00Z',
+      date_source: 'source',
+      document: { id: 'd-1', title: 'Rapport annuel 2025', doc_type: 'pdf' },
+      passages: [
+        {
+          chunk_id: 'ch-1',
+          snippet: 'Lancement du projet Omniscia en janvier.',
+          section_path: ['Introduction'],
+          page: 2,
+          t0: null,
+        },
+      ],
+    },
+    {
+      date: '2025-06-20T00:00:00Z',
+      date_source: 'ingestion',
+      document: { id: 'd-2', title: 'Réunion produit — juin', doc_type: 'audio' },
+      passages: [
+        { chunk_id: 'ch-2', snippet: 'Point d’étape sur Omniscia.', t0: 75 },
+      ],
+    },
+  ],
+};
+
+/** Documents liés à un document (triés par force). */
+export const relatedDocuments: RelatedOut = {
+  items: [
+    {
+      document: { id: 'd-2', title: 'Notes de réunion', doc_type: 'text' },
+      strength: 8,
+      reasons: [
+        { type: 'shared_entities', detail: 'Alice Martin, Omniscia' },
+        { type: 'co_mention', detail: '3 co-mentions' },
+      ],
+    },
+  ],
+};
+
+/** Contradictions détectées : une paire de passages opposés. */
+export const contradictions: ContradictionsOut = {
+  pairs: [
+    {
+      a: {
+        chunk_id: 'ch-a',
+        document_id: 'd-1',
+        document_title: 'Rapport annuel 2025',
+        snippet: 'Le lancement a eu lieu en janvier 2025.',
+        section_path: ['Chronologie'],
+        page: 3,
+      },
+      b: {
+        chunk_id: 'ch-b',
+        document_id: 'd-2',
+        document_title: 'Notes de réunion',
+        snippet: 'Le lancement était prévu pour mars 2025.',
+        section_path: ['Planning'],
+      },
+      justification: 'Les deux passages datent le lancement à des mois différents.',
+    },
+  ],
+  judged_candidates: 4,
+  model_id: 'ollama/llama3.1',
+};

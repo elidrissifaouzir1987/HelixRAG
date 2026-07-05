@@ -1,12 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { strings } from '../lib/strings';
 import { ChatPage } from '../pages/ChatPage';
 import { CollectionsPage } from '../pages/CollectionsPage';
 import { ConnectorsPage } from '../pages/ConnectorsPage';
 import { DocumentDetailPage } from '../pages/DocumentDetailPage';
+import { GraphPage } from '../pages/GraphPage';
 import { LibraryPage } from '../pages/LibraryPage';
 import { LoginPage } from '../pages/LoginPage';
-import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { ProvidersPage } from '../pages/ProvidersPage';
 import { UsersPage } from '../pages/UsersPage';
 import { AppShell } from './AppShell';
@@ -38,8 +37,8 @@ export function AppRoutes() {
           <Route path="/library/:id" element={<DocumentDetailPage />} />
           <Route path="/connectors" element={<ConnectorsPage />} />
 
-          {/* Sections à venir (004+) : accessibles par URL directe uniquement */}
-          <Route path="/graph" element={<PlaceholderPage title={strings.nav.graph} />} />
+          {/* 004-graphe : écran Graphe de connaissances */}
+          <Route path="/graph" element={<GraphPage />} />
         </Route>
       </Route>
 

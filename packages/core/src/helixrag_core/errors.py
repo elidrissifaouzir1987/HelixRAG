@@ -89,3 +89,21 @@ class JobNotRetryableError(AppError):
     code = "job_not_retryable"
     status = 409
     default_message = "Seuls les travaux en échec peuvent être relancés"
+
+
+# ── Graphe de connaissances (004) ──
+
+
+class LLMRequiredError(AppError):
+    code = "llm_required"
+    status = 409
+    default_message = (
+        "Cette fonction nécessite un modèle de langage configuré "
+        "(détection de contradictions)"
+    )
+
+
+class ExtractionInProgressError(AppError):
+    code = "extraction_in_progress"
+    status = 409
+    default_message = "Une extraction d'entités est déjà en cours sur ce périmètre"

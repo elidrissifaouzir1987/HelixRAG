@@ -18,6 +18,7 @@ from helixrag_api.routers import (
     collections,
     conversations,
     documents,
+    graph,
     health,
     ingest_jobs,
     providers,
@@ -159,8 +160,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 queue=app.state.job_queue,
             )
 
+        async def entities_extract(job_id: uuid.UUID) -> None:
+            # Extraction rétroactive d'entités (004, FR-010) : job dédié.
+            from helixrag_core.graph.extraction import run_extract_job
+
+            await run_extract_job(
+                job_id,
+                session_factory=app.state.session_factory,
+                settings=resolved,
+            )
+
         job_queue.register("ingest_document", ingest_document)
         job_queue.register("sync_source", sync_source)
+        job_queue.register("entities_extract", entities_extract)
         app.state.job_queue = job_queue
         await job_queue.start()
         # SC-009 : reprise des jobs orphelins au démarrage.
@@ -242,6 +254,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         uploads.router,
         ingest_jobs.router,
         documents.router,
+        graph.router,
         sources.router,
         search.router,
         conversations.router,

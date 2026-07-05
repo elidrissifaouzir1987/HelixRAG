@@ -25,6 +25,7 @@ from helixrag_api.schemas import (
     MessageOut,
     PostMessageIn,
 )
+from helixrag_core.chat.deep_search import run_deep_search
 from helixrag_core.chat.service import (
     ChatDeps,
     generate_duel_response,
@@ -47,6 +48,12 @@ class GenerationInProgressError(AppError):
     code = "generation_in_progress"
     status = 409
     default_message = "Une réponse est déjà en cours de génération pour cette conversation"
+
+
+class DeepSearchDuelConflictError(AppError):
+    code = "deep_search_duel_conflict"
+    status = 409
+    default_message = "La recherche approfondie et le duel de modèles sont incompatibles"
 
 
 def _locks(request: Request) -> dict[uuid.UUID, asyncio.Lock]:
@@ -236,6 +243,7 @@ async def _stream_events(
     *,
     regenerate: bool,
     duel_model_id: str | None = None,
+    deep_search: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     """Générateur SSE : session dédiée committée à la fin (persistance robuste)."""
     session_factory = request.app.state.session_factory
@@ -310,11 +318,23 @@ async def _stream_events(
         if regenerate and last is not None:
             last.superseded_by = assistant.id
 
-        try:
-            async for event_name, data in generate_response(
+        # Mode approfondi : boucle d'outils pilotée (R3) puis synthèse citée.
+        # La régénération rejoue TOUJOURS le mode standard (le mode d'origine n'est pas
+        # trivialement rejouable — pas d'état de plan conservé côté message ; documenté).
+        stream = (
+            run_deep_search(
                 deps, conversation, user, question,
                 assistant_message=assistant, is_first_exchange=is_first,
-            ):
+            )
+            if deep_search and not regenerate
+            else generate_response(
+                deps, conversation, user, question,
+                assistant_message=assistant, is_first_exchange=is_first,
+            )
+        )
+
+        try:
+            async for event_name, data in stream:
                 yield ServerSentEvent(event=event_name, data=_json(data))
             conversation.updated_at = utcnow()
             await session.commit()
@@ -408,6 +428,7 @@ async def _guarded_stream(
     *,
     regenerate: bool,
     duel_model_id: str | None = None,
+    deep_search: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
@@ -415,7 +436,7 @@ async def _guarded_stream(
     async with lock:
         async for event in _stream_events(
             request, settings, conversation_id, user_id, question,
-            regenerate=regenerate, duel_model_id=duel_model_id,
+            regenerate=regenerate, duel_model_id=duel_model_id, deep_search=deep_search,
         ):
             yield event
 
@@ -432,6 +453,9 @@ async def post_message(
     conversation = await convo.get_owned_conversation(session, user, conversation_id)
     if len(body.content) > settings.chat_max_question_chars:
         raise AppError("Question trop longue.")
+    # Duel et recherche approfondie sont exclusifs (contrat api.md §Chat).
+    if body.deep_search and body.duel_model_id is not None:
+        raise DeepSearchDuelConflictError()
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
         raise GenerationInProgressError()
@@ -439,6 +463,7 @@ async def post_message(
         _guarded_stream(
             request, settings, conversation.id, user.id, body.content,
             regenerate=False, duel_model_id=body.duel_model_id,
+            deep_search=body.deep_search,
         )
     )
 

@@ -373,6 +373,20 @@ export interface SseUsage extends UsageOut {
 export interface SseSuggestions {
   items: string[];
 }
+/** Outils du plan de recherche approfondie (004, FR-009). */
+export type DeepTool = 'search' | 'timeline' | 'entity_map' | 'related' | 'finish';
+export type PlanStepStatus = 'running' | 'done' | 'empty' | 'error';
+/**
+ * Une étape du plan de recherche approfondie (événement `plan_step`, émis AVANT le
+ * flux standard, deux fois par étape : running puis done|empty|error).
+ */
+export interface SsePlanStep {
+  index: number;
+  label: string;
+  tool: DeepTool;
+  status: PlanStepStatus;
+  found?: number;
+}
 export interface SseDone {
   message_id: string;
   state: 'complete';
@@ -391,6 +405,184 @@ export interface ChatStreamHandlers {
   onCitationsFinal?: (data: SseCitationsFinal) => void;
   onUsage?: (data: SseUsage) => void;
   onSuggestions?: (data: SseSuggestions) => void;
+  /** Progression d'une recherche approfondie (mode deep). */
+  onPlanStep?: (data: SsePlanStep) => void;
   onDone?: (data: SseDone) => void;
   onError?: (data: SseError) => void;
+}
+
+/* ------------------------------------------------------------------ */
+/* 004-graphe — graphe de connaissances + corrélations                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Types d'entité connus (résolution v1 = nom normalisé + type, cf. 002/004).
+ * `autre` sert de repli, notamment pour l'extraction heuristique locale.
+ */
+export type EntityKind =
+  | 'personne'
+  | 'organisation'
+  | 'projet'
+  | 'technologie'
+  | 'evenement'
+  | 'autre';
+
+/** Relations typées des arêtes du graphe (FR-001). */
+export type GraphRelation =
+  | 'mentionne'
+  | 'co_occurre'
+  | 'ecrit_par'
+  | 'versionne'
+  | 'contredit';
+
+/** Un nœud du graphe : entité (typée) ou document (forme distincte). */
+export interface GraphNode {
+  id: string;
+  kind: 'entity' | 'document';
+  label: string;
+  /** Présent si `kind === 'entity'`. */
+  entity_kind?: EntityKind;
+  /** Présent si `kind === 'document'`. */
+  doc_type?: DocType;
+  /** Nombre de liens : pilote la taille du nœud. */
+  degree: number;
+}
+
+/** Une arête du graphe (source → destination), typée et pondérée. */
+export interface GraphEdge {
+  src: string;
+  dst: string;
+  relation: GraphRelation;
+  weight: number;
+}
+
+/**
+ * Réponse de GET /graph (et /graph/entities/{id}/map). `truncated` signale que le
+ * plafond d'affichage est atteint : seuls les nœuds les plus connectés sont renvoyés.
+ */
+export interface GraphOut {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  truncated: boolean;
+  total_nodes: number;
+}
+
+/** Un passage ancré qui mentionne une entité (panneau nœud). */
+export interface EntityMention {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  snippet: string;
+  section_path: string[];
+  page: number | null;
+  t0: number | null;
+}
+
+/** Un document lié à une entité (compteur de mentions). */
+export interface EntityDocumentRef {
+  id: string;
+  title: string;
+  doc_type: DocType;
+  mention_count: number;
+}
+
+/** Réponse de GET /graph/entities/{id}. */
+export interface EntityDetailOut {
+  entity: {
+    id: string;
+    name: string;
+    kind: EntityKind;
+    aliases: string[];
+    degree: number;
+  };
+  mentions: EntityMention[];
+  documents: EntityDocumentRef[];
+}
+
+/** Référence légère à un document (chronologie, contradictions). */
+export interface TimelineDocumentRef {
+  id: string;
+  title: string;
+  doc_type: DocType;
+}
+
+/** Un passage cliquable d'une entrée de chronologie. */
+export interface TimelinePassage {
+  chunk_id: string;
+  snippet: string;
+  section_path?: string[];
+  page?: number | null;
+  t0?: number | null;
+}
+
+/** Une entrée datée de chronologie, groupée par document. */
+export interface TimelineItem {
+  date: string;
+  /** `source` = date issue des métadonnées ; `ingestion` = repli. */
+  date_source: 'source' | 'ingestion';
+  document: TimelineDocumentRef;
+  passages: TimelinePassage[];
+}
+
+/** Réponse de GET /graph/entities/{id}/timeline (ordonnée). */
+export interface TimelineOut {
+  items: TimelineItem[];
+}
+
+/** Raison d'un lien entre deux documents (avec détail lisible). */
+export interface RelatedReason {
+  type: 'shared_entities' | 'version' | 'co_mention';
+  detail: string;
+}
+
+/** Un document lié, avec force du lien et justifications. */
+export interface RelatedDocument {
+  document: DocumentDetailRef;
+  strength: number;
+  reasons: RelatedReason[];
+}
+
+/** Référence document renvoyée par /documents/{id}/related. */
+export interface DocumentDetailRef {
+  id: string;
+  title: string;
+  doc_type: DocType;
+}
+
+/** Réponse de GET /documents/{id}/related (triée par force). */
+export interface RelatedOut {
+  items: RelatedDocument[];
+}
+
+/** Référence à un passage (paire de contradictions). */
+export interface PassageRef {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  snippet: string;
+  section_path?: string[];
+  page?: number | null;
+  t0?: number | null;
+}
+
+/** Une paire de passages jugés contradictoires, avec justification. */
+export interface ContradictionPair {
+  a: PassageRef;
+  b: PassageRef;
+  justification: string;
+}
+
+/**
+ * Réponse de POST /documents/{id}/contradictions. `202` (job en cours) est renvoyé
+ * sans corps utile ; `409 llm_required` sans modèle configuré (traité via ApiError).
+ */
+export interface ContradictionsOut {
+  pairs: ContradictionPair[];
+  judged_candidates: number;
+  model_id: string;
+}
+
+/** Réponse de POST /graph/extract (admin) : travaux mis en file. */
+export interface ExtractOut {
+  jobs: IngestJobOut[];
 }

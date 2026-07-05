@@ -78,6 +78,21 @@
   --shadow-1: 0 1px 2px oklch(20% 0.02 285 / 0.06), 0 1px 1px oklch(20% 0.02 285 / 0.04);
   --shadow-2:
     0 2px 4px oklch(20% 0.02 285 / 0.05), 0 12px 32px -8px oklch(20% 0.02 285 / 0.12);
+
+  /*
+   * Graphe de connaissances (004-graphe) — une teinte par type d'entité +
+   * couleur des documents et des arêtes. Lues au runtime par le canvas force-graph
+   * (getComputedStyle) pour rester synchrones avec le thème actif.
+   */
+  --graph-personne: oklch(58% 0.15 25); /* corail */
+  --graph-organisation: oklch(55% 0.14 250); /* bleu */
+  --graph-projet: oklch(50% 0.19 288); /* iris (accent) */
+  --graph-technologie: oklch(56% 0.13 175); /* sarcelle */
+  --graph-evenement: oklch(58% 0.13 60); /* ambre */
+  --graph-autre: oklch(58% 0.02 285); /* gris neutre */
+  --graph-document: oklch(46% 0.02 285); /* encre sobre */
+  --graph-edge: oklch(80% 0.012 285); /* arête discrète */
+  --graph-edge-contredit: oklch(58% 0.18 27); /* rouge pour « contredit » */
 }
 
 [data-theme='dark'] {
@@ -115,4 +130,15 @@
 
   --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
   --shadow-2: 0 2px 4px oklch(0% 0 0 / 0.35), 0 16px 40px -8px oklch(0% 0 0 / 0.5);
+
+  /* Graphe — teintes plus lumineuses sur fond sombre (contraste canvas). */
+  --graph-personne: oklch(72% 0.15 25);
+  --graph-organisation: oklch(72% 0.13 250);
+  --graph-projet: oklch(74% 0.126 288);
+  --graph-technologie: oklch(72% 0.12 175);
+  --graph-evenement: oklch(76% 0.13 70);
+  --graph-autre: oklch(70% 0.02 285);
+  --graph-document: oklch(78% 0.014 285);
+  --graph-edge: oklch(40% 0.02 285);
+  --graph-edge-contredit: oklch(70% 0.16 27);
 }

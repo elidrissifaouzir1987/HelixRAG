@@ -439,4 +439,93 @@ describe('ChatPage', () => {
 
     await waitFor(() => expect(api.chooseDuel).toHaveBeenCalledWith('conv-1', 'm-b'));
   });
+
+  /* --------------------------------------------------------------- */
+  /* US3 (004) — Recherche approfondie (toggle + plan_step)            */
+  /* --------------------------------------------------------------- */
+
+  it('le toggle « Recherche approfondie » envoie deep_search dans le corps SSE', async () => {
+    installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    // Active le mode approfondi puis envoie une question.
+    await user.click(screen.getByRole('button', { name: t.deepSearchOff }));
+    expect(await screen.findByText(t.deepSearchOn)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Retrace le projet Omniscia');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    const lastCall = (streamChat as unknown as Mock).mock.calls.at(-1);
+    const body = (lastCall?.[1] as { body?: { deep_search?: boolean; duel_model_id?: string } })
+      .body;
+    expect(body?.deep_search).toBe(true);
+    expect(body?.duel_model_id).toBeUndefined();
+  });
+
+  it('rend le plan de recherche au fil des événements plan_step', async () => {
+    const stream = installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.click(screen.getByRole('button', { name: t.deepSearchOff }));
+    await user.type(screen.getByLabelText(t.inputLabel), 'Question transverse');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    // Deux émissions par étape : running puis done ; l'étape 1 se met à jour en place.
+    act(() => {
+      stream.handlers.onPlanStep?.({
+        index: 1,
+        label: 'Chercher Omniscia',
+        tool: 'search',
+        status: 'running',
+      });
+    });
+    expect(await screen.findByText(t.planTitle)).toBeInTheDocument();
+    expect(screen.getByText(/Chercher Omniscia/)).toBeInTheDocument();
+    expect(screen.getByText(t.planStatus.running)).toBeInTheDocument();
+
+    act(() => {
+      stream.handlers.onPlanStep?.({
+        index: 1,
+        label: 'Chercher Omniscia',
+        tool: 'search',
+        status: 'done',
+        found: 3,
+      });
+      stream.handlers.onPlanStep?.({
+        index: 2,
+        label: 'Chronologie du projet',
+        tool: 'timeline',
+        status: 'empty',
+        found: 0,
+      });
+    });
+
+    // L'étape 1 affiche le compte trouvé ; l'étape 2 apparaît, vide.
+    expect(await screen.findByText(t.planFound(3))).toBeInTheDocument();
+    expect(screen.getByText(/Chronologie du projet/)).toBeInTheDocument();
+    expect(screen.getByText(t.planFound(0))).toBeInTheDocument();
+    // Puis la synthèse arrive comme une réponse normale.
+    act(() => {
+      stream.handlers.onCitations?.({ passages: [citationCited] });
+      stream.handlers.onDelta?.({ text: 'Synthèse finale.' });
+    });
+    expect(await screen.findByText(/Synthèse finale/)).toBeInTheDocument();
+  });
+
+  it('le mode approfondi désactive le duel (exclusifs)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.click(screen.getByRole('button', { name: t.deepSearchOff }));
+    // Le déclencheur du duel devient indisponible.
+    expect(screen.getByRole('button', { name: t.duelLabel })).toBeDisabled();
+  });
 });

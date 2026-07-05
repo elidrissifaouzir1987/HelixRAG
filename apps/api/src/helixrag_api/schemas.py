@@ -307,6 +307,9 @@ class MessageOut(BaseModel):
 class PostMessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     duel_model_id: str | None = Field(default=None, max_length=80)
+    # Mode recherche approfondie (004, FR-009) : plan d'étapes + synthèse citée.
+    # Incompatible avec le duel (409 deep_search_duel_conflict).
+    deep_search: bool = False
 
 
 class DuelChooseIn(BaseModel):
@@ -357,3 +360,126 @@ class AnswerTraceOut(BaseModel):
     candidates: list[dict[str, object]]
     kept: list[str]
     timings_ms: dict[str, float]
+
+
+# ── Graphe de connaissances (004) ────────────────────────────────────────────
+
+
+class GraphNodeOut(BaseModel):
+    id: uuid.UUID
+    kind: str  # "entity" | "document"
+    label: str
+    degree: int
+    entity_kind: str | None = None
+    doc_type: str | None = None
+
+
+class GraphEdgeSchemaOut(BaseModel):
+    src: uuid.UUID
+    dst: uuid.UUID
+    relation: str
+    weight: float
+
+
+class GraphOut(BaseModel):
+    nodes: list[GraphNodeOut]
+    edges: list[GraphEdgeSchemaOut]
+    truncated: bool
+    total_nodes: int
+
+
+class EntityCore(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    aliases: list[str]
+    degree: int
+
+
+class MentionOut(BaseModel):
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    document_title: str
+    snippet: str
+    section_path: list[str]
+    page: int | None
+    t0: float | None
+
+
+class DocumentMentionOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    doc_type: str
+    mention_count: int
+
+
+class EntityDetailOut(BaseModel):
+    entity: EntityCore
+    mentions: list[MentionOut]
+    documents: list[DocumentMentionOut]
+
+
+class TimelineDocumentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    doc_type: str
+
+
+class TimelinePassageOut(BaseModel):
+    chunk_id: uuid.UUID
+    snippet: str
+    section_path: list[str]
+    page: int | None
+    t0: float | None
+
+
+class TimelineItemOut(BaseModel):
+    date: datetime
+    date_source: str  # "source" | "ingestion"
+    document: TimelineDocumentOut
+    passages: list[TimelinePassageOut]
+
+
+class TimelineOut(BaseModel):
+    items: list[TimelineItemOut]
+
+
+class RelatedReasonOut(BaseModel):
+    type: str
+    detail: str
+
+
+class RelatedDocumentOut(BaseModel):
+    document: TimelineDocumentOut
+    strength: float
+    reasons: list[RelatedReasonOut]
+
+
+class RelatedOut(BaseModel):
+    items: list[RelatedDocumentOut]
+
+
+class PassageRefOut(BaseModel):
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    snippet: str
+
+
+class ContradictionPairOut(BaseModel):
+    a: PassageRefOut
+    b: PassageRefOut
+    justification: str
+
+
+class ContradictionsOut(BaseModel):
+    pairs: list[ContradictionPairOut]
+    judged_candidates: int
+    model_id: str | None
+
+
+class GraphExtractIn(BaseModel):
+    collection_id: uuid.UUID | None = None
+
+
+class GraphExtractOut(BaseModel):
+    jobs: list[IngestJobOut]

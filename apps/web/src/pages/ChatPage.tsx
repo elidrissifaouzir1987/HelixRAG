@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { PanelRightIcon } from '../components/icons';
 import { toast } from '../components/ui/Toaster';
 import { api } from '../lib/api';
+import { consumeChatDraft } from './graph/chatDraft';
 import { cn } from '../lib/cn';
 import { errorMessage } from '../lib/errors';
 import { streamChat } from '../lib/sse';
@@ -14,6 +15,7 @@ import type {
   MessageOut,
   ModelOut,
   SseError,
+  SsePlanStep,
 } from '../lib/types';
 import { ChatThread } from './chat/ChatThread';
 import { Composer } from './chat/Composer';
@@ -46,6 +48,8 @@ interface StreamState {
   finalized: boolean;
   /** Branches d'un duel, indexées par message_id (deltas entrelacés). */
   duel: DuelBranch[] | null;
+  /** Étapes du plan d'une recherche approfondie (dernière par index). */
+  plan: SsePlanStep[];
 }
 
 const EMPTY_STREAM: StreamState = {
@@ -56,6 +60,7 @@ const EMPTY_STREAM: StreamState = {
   suggestions: [],
   finalized: false,
   duel: null,
+  plan: [],
 };
 
 export function ChatPage() {
@@ -65,6 +70,12 @@ export function ChatPage() {
 
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
+
+  // Brouillon déposé par l'écran Graphe (« Poser une question ») — consommé une fois.
+  useEffect(() => {
+    const pending = consumeChatDraft();
+    if (pending) setDraft(pending);
+  }, []);
   const [sourcesOpen, setSourcesOpen] = useState(true);
   const [activeRank, setActiveRank] = useState<number | null>(null);
   const [viewerCitation, setViewerCitation] = useState<CitationOut | null>(null);
@@ -78,6 +89,14 @@ export function ChatPage() {
   const [pendingModelId, setPendingModelId] = useState<string | null>(null);
   // Modèle du second duelliste, armé pour le PROCHAIN envoi (null = pas de duel).
   const [duelModelId, setDuelModelId] = useState<string | null>(null);
+  // Mode recherche approfondie, persistant PAR conversation côté client ('' = conv neuve).
+  const [deepByConversation, setDeepByConversation] = useState<Record<string, boolean>>({});
+  const deepKey = conversationId ?? '';
+  const deepSearch = deepByConversation[deepKey] ?? false;
+  const setDeepSearch = useCallback(
+    (next: boolean) => setDeepByConversation((m) => ({ ...m, [deepKey]: next })),
+    [deepKey],
+  );
 
   /* --------------------------------------------------------------- */
   /* Données                                                          */
@@ -283,6 +302,17 @@ export function ChatPage() {
             };
           }),
         onSuggestions: (data) => setStream((s) => ({ ...s, suggestions: data.items })),
+        onPlanStep: (data) =>
+          setStream((s) => {
+            // Une étape est identifiée par son index ; la dernière émission (done/empty/
+            // error) remplace le « running » initial.
+            const existing = s.plan.findIndex((p) => p.index === data.index);
+            const plan =
+              existing >= 0
+                ? s.plan.map((p) => (p.index === data.index ? data : p))
+                : [...s.plan, data];
+            return { ...s, plan };
+          }),
         onError: (data) => {
           errored.value = data;
         },
@@ -345,12 +375,26 @@ export function ChatPage() {
         return [...base, optimistic];
       });
 
-      // Duel armé : la question part vers les deux modèles ; on désarme ensuite.
-      const body = duelModelId ? { content: trimmed, duel_model_id: duelModelId } : { content: trimmed };
+      // Recherche approfondie et duel sont exclusifs : le mode approfondi l'emporte.
+      const body = deepSearch
+        ? { content: trimmed, deep_search: true }
+        : duelModelId
+          ? { content: trimmed, duel_model_id: duelModelId }
+          : { content: trimmed };
       setDuelModelId(null);
       await runStream(targetId, `/conversations/${targetId}/messages`, body);
     },
-    [conversationId, streaming, selectedModelId, models, duelModelId, queryClient, navigate, runStream],
+    [
+      conversationId,
+      streaming,
+      selectedModelId,
+      models,
+      duelModelId,
+      deepSearch,
+      queryClient,
+      navigate,
+      runStream,
+    ],
   );
 
   const handleRegenerate = useCallback(async () => {
@@ -522,7 +566,7 @@ export function ChatPage() {
               models={models}
               currentModelId={selectedModelId}
               duelModelId={duelModelId}
-              disabled={streaming}
+              disabled={streaming || deepSearch}
               onStart={setDuelModelId}
               onCancel={() => setDuelModelId(null)}
             />
@@ -557,6 +601,7 @@ export function ChatPage() {
             streamingContent={stream.content || null}
             streamingActive={streaming && stream.duel === null}
             duelBranches={stream.duel}
+            planSteps={stream.plan}
             activeRank={activeRank}
             suggestions={suggestions}
             onOpenCitation={openViewerByRank}
@@ -574,6 +619,11 @@ export function ChatPage() {
           onSend={() => void sendMessage(draft)}
           onStop={handleStop}
           streaming={streaming}
+          deepSearch={deepSearch}
+          onToggleDeepSearch={(next) => {
+            setDeepSearch(next);
+            if (next) setDuelModelId(null); // exclusif du duel
+          }}
         />
       </div>
 

@@ -34,6 +34,10 @@ export const strings = {
     file_too_large: 'Fichier trop volumineux : la limite configurée est dépassée',
     unsupported_format: 'Format de fichier non pris en charge',
     sync_in_progress: 'Une synchronisation est déjà en cours pour cette source',
+    llm_required:
+      'Cette fonction nécessite un modèle d’enrichissement configuré',
+    extract_in_progress:
+      'Une extraction d’entités est déjà en cours sur ce périmètre',
     network: 'Connexion au serveur impossible, vérifiez votre réseau',
     unknown: 'Une erreur est survenue, veuillez réessayer',
   } as Record<string, string>,
@@ -434,6 +438,29 @@ export const strings = {
     sendHint: 'Entrée pour envoyer, Maj+Entrée pour un saut de ligne',
     generationInProgress: 'Une réponse est déjà en cours de génération.',
 
+    // Recherche approfondie (US3, FR-009)
+    deepSearch: 'Recherche approfondie',
+    deepSearchOn: 'Recherche approfondie activée',
+    deepSearchOff: 'Recherche approfondie désactivée',
+    deepSearchHint:
+      'Enchaîne plusieurs recherches et corrélations, puis livre une synthèse citée.',
+    planTitle: 'Plan de recherche',
+    planTools: {
+      search: 'Recherche',
+      timeline: 'Chronologie',
+      entity_map: 'Carte d’entité',
+      related: 'Documents liés',
+      finish: 'Synthèse',
+    } as Record<string, string>,
+    planStatus: {
+      running: 'En cours',
+      done: 'Terminée',
+      empty: 'Aucun résultat',
+      error: 'Erreur',
+    } as Record<string, string>,
+    planFound: (n: number) =>
+      n === 0 ? 'aucun passage' : n === 1 ? '1 passage' : `${n} passages`,
+
     // Panneau sources
     sourcesLabel: 'Sources',
     sourcesToggle: 'Afficher ou masquer les sources',
@@ -486,6 +513,8 @@ export const strings = {
       local_model_unavailable:
         'Le modèle local est indisponible : démarrez Ollama ou téléchargez le modèle.',
       invalid_key: 'La clé du fournisseur est invalide ou expirée.',
+      deep_search_duel_conflict:
+        'La recherche approfondie et le duel de modèles ne peuvent pas être combinés.',
     } as Record<string, string>,
   },
 
@@ -554,5 +583,141 @@ export const strings = {
       `Supprimer la clé « ${name} » ? Les modèles de ce fournisseur redeviendront indisponibles.`,
     removed: 'Clé supprimée',
     forbidden: 'Seuls les administrateurs peuvent gérer les fournisseurs.',
+  },
+
+  graph: {
+    title: 'Graphe',
+    description:
+      'La carte de vos connaissances : entités, documents et leurs liens à travers vos sources.',
+
+    // Types d'entité (couleur + libellé)
+    entityKinds: {
+      personne: 'Personne',
+      organisation: 'Organisation',
+      projet: 'Projet',
+      technologie: 'Technologie',
+      evenement: 'Événement',
+      autre: 'Autre',
+    } as Record<string, string>,
+
+    // Relations (légende des arêtes)
+    relations: {
+      mentionne: 'mentionne',
+      co_occurre: 'co-occurrence',
+      ecrit_par: 'écrit par',
+      versionne: 'versionne',
+      contredit: 'contredit',
+    } as Record<string, string>,
+    legendTitle: 'Légende',
+    legendEntities: 'Entités',
+    legendRelations: 'Relations',
+    legendDocument: 'Document',
+
+    // Filtres
+    filterKind: 'Filtrer par type d’entité',
+    filterCollection: 'Filtrer par collection',
+    allCollections: 'Toutes les collections',
+    searchLabel: 'Rechercher une entité par nom',
+    searchPlaceholder: 'Rechercher une entité…',
+    resetFilters: 'Réinitialiser les filtres',
+
+    // Bascule vue graphe / liste (a11y)
+    viewGraph: 'Graphe',
+    viewList: 'Liste',
+    viewToggleLabel: 'Choisir l’affichage du graphe',
+
+    // Bandeau de troncature
+    truncatedBanner: (shown: number) =>
+      `${shown} nœuds les plus connectés affichés — affinez les filtres pour en voir davantage.`,
+
+    // Chargement / erreurs
+    loading: 'Construction du graphe…',
+    loadError: 'Impossible de charger le graphe',
+
+    // État vide + extraction
+    emptyTitle: 'Aucune entité pour le moment',
+    emptyDescription:
+      'Vos documents n’ont pas encore été enrichis. Lancez l’extraction des entités pour peupler le graphe.',
+    emptyDescriptionMember:
+      'Vos documents n’ont pas encore été enrichis. Un administrateur peut lancer l’extraction des entités.',
+    extractCta: 'Extraire les entités',
+    extractTitle: 'Extraire les entités',
+    extractDescription:
+      'Analyse les documents non enrichis pour en extraire personnes, organisations, projets et technologies. L’opération est idempotente : les documents déjà traités sont ignorés.',
+    extractScopeLabel: 'Périmètre',
+    extractScopeAll: 'Tout le corpus',
+    extractSubmit: 'Lancer l’extraction',
+    extractStarted: (n: number) =>
+      n === 1
+        ? 'Extraction lancée : 1 document en file'
+        : `Extraction lancée : ${n} documents en file`,
+    extractViewQueue: 'Voir la file d’ingestion',
+    extractHeuristicNote:
+      'Sans modèle configuré, une extraction heuristique locale (noms propres récurrents) amorce le graphe ; un modèle améliore ensuite la qualité des types.',
+
+    // Panneau nœud (latéral)
+    panelLabel: 'Détails du nœud',
+    panelClose: 'Fermer le panneau',
+    panelLoadError: 'Impossible de charger les détails',
+    entityKindLabel: 'Type',
+    entityAliasesLabel: 'Alias',
+    entityDegreeLabel: 'Liens',
+    entityDegreeValue: (n: number) => (n === 1 ? '1 lien' : `${n} liens`),
+    mentionsTitle: 'Passages qui le mentionnent',
+    noMentions: 'Aucun passage ancré pour cette entité.',
+    linkedDocumentsTitle: 'Documents liés',
+    noLinkedDocuments: 'Aucun document lié.',
+    mentionCount: (n: number) => (n === 1 ? '1 mention' : `${n} mentions`),
+    openMention: 'Ouvrir le passage dans la Bibliothèque',
+
+    // Actions du panneau
+    actionTimeline: 'Chronologie',
+    actionMap: 'Carte',
+    actionAsk: 'Poser une question',
+    actionOpenLibrary: 'Ouvrir dans la Bibliothèque',
+    actionRelated: 'Documents liés',
+    actionContradictions: 'Contradictions',
+    mapRecentered: (name: string) => `Graphe recentré sur « ${name} »`,
+    askDraftPrefill: (name: string) => `À propos de « ${name} » : `,
+
+    // Document dans le panneau
+    documentTypeLabel: 'Type',
+
+    // Chronologie
+    timelineTitle: 'Chronologie',
+    timelineBack: 'Retour aux détails',
+    timelineEmpty: 'Aucune entrée datée pour cette entité.',
+    timelineLoadError: 'Impossible de charger la chronologie',
+    dateSourceSource: 'date source',
+    dateSourceIngestion: 'date d’ingestion',
+    timelinePassageOpen: 'Ouvrir ce passage',
+
+    // Documents liés (vue)
+    relatedTitle: 'Documents liés',
+    relatedBack: 'Retour aux détails',
+    relatedEmpty: 'Aucun document lié trouvé.',
+    relatedLoadError: 'Impossible de charger les documents liés',
+    relatedStrength: (n: number) => `Force du lien : ${n}`,
+    relatedReasons: {
+      shared_entities: 'Entités partagées',
+      version: 'Version',
+      co_mention: 'Co-mentions',
+    } as Record<string, string>,
+
+    // Contradictions (vue)
+    contradictionsTitle: 'Contradictions',
+    contradictionsBack: 'Retour aux détails',
+    contradictionsIntro:
+      'Compare les passages de ce document à ceux des autres documents pour détecter des affirmations opposées.',
+    contradictionsAnalyze: 'Analyser les contradictions',
+    contradictionsEmpty: 'Aucune contradiction détectée sur ce document.',
+    contradictionsLoadError: 'Impossible d’analyser les contradictions',
+    contradictionsLlmRequired:
+      'Configurez un modèle d’enrichissement pour détecter les contradictions.',
+    contradictionsJudged: (n: number) =>
+      n === 1 ? '1 paire candidate jugée' : `${n} paires candidates jugées`,
+    contradictionPassageA: 'Passage A',
+    contradictionPassageB: 'Passage B',
+    contradictionJustification: 'Pourquoi ces passages se contredisent',
   },
 } as const;

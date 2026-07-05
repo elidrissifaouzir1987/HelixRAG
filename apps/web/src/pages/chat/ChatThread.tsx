@@ -5,10 +5,11 @@ import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { cn } from '../../lib/cn';
 import { strings } from '../../lib/strings';
-import type { MessageOut, ModelOut } from '../../lib/types';
+import type { MessageOut, ModelOut, SsePlanStep } from '../../lib/types';
 import type { DuelBranch } from './DuelColumns';
 import { DuelColumns } from './DuelColumns';
 import { MarkdownMessage } from './MarkdownMessage';
+import { PlanSteps } from './PlanSteps';
 
 const t = strings.chat;
 
@@ -55,6 +56,8 @@ interface ChatThreadProps {
   streamingActive: boolean;
   /** Branches d'un duel en cours (deux colonnes streamées) ; null hors duel. */
   duelBranches: DuelBranch[] | null;
+  /** Étapes du plan d'une recherche approfondie en cours (vide hors mode deep). */
+  planSteps: SsePlanStep[];
   activeRank: number | null;
   suggestions: string[];
   onOpenCitation: (rank: number) => void;
@@ -83,6 +86,7 @@ export function ChatThread({
   streamingContent,
   streamingActive,
   duelBranches,
+  planSteps,
   activeRank,
   suggestions,
   onOpenCitation,
@@ -95,7 +99,7 @@ export function ChatThread({
   // Suivi du flux : on colle au bas à chaque mise à jour du contenu streamé.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, streamingContent, duelBranches]);
+  }, [messages.length, streamingContent, duelBranches, planSteps]);
 
   const duelGroups = useDuelGroups(messages);
   const renderedGroups = new Set<string>();
@@ -187,6 +191,13 @@ export function ChatThread({
               onOpenCitation={onOpenCitation}
               onChoose={onChooseDuel}
             />
+          </div>
+        )}
+
+        {/* Plan d'une recherche approfondie en cours (étapes progressives). */}
+        {planSteps.length > 0 && (
+          <div aria-live="polite">
+            <PlanSteps steps={planSteps} />
           </div>
         )}
 

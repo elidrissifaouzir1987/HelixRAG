@@ -28,14 +28,13 @@ import { useAuthStore } from '../stores/auth';
 interface NavEntry {
   label: string;
   icon: ComponentType<{ size?: number; className?: string }>;
-  /** Route active ; absente = section à venir (badge, non cliquable). */
-  to?: string;
+  to: string;
 }
 
 const sectionItems: NavEntry[] = [
   { label: strings.nav.chat, icon: ChatIcon, to: '/chat' },
   { label: strings.nav.library, icon: LibraryIcon, to: '/library' },
-  { label: strings.nav.graph, icon: GraphIcon },
+  { label: strings.nav.graph, icon: GraphIcon, to: '/graph' },
   { label: strings.nav.connectors, icon: PlugIcon, to: '/connectors' },
   { label: strings.nav.collections, icon: FolderIcon, to: '/collections' },
 ];
@@ -109,9 +108,10 @@ function UserMenu({ user }: { user: UserOut }) {
 export function AppShell() {
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === 'admin';
-  // Le Chat occupe toute la surface (mise en page 3 zones) ; les autres pages
-  // gardent le conteneur centré et l'espacement de lecture confortable.
-  const isFullBleed = useLocation().pathname.startsWith('/chat');
+  // Le Chat et le Graphe occupent toute la surface (mises en page dédiées) ; les
+  // autres pages gardent le conteneur centré et l'espacement de lecture confortable.
+  const pathname = useLocation().pathname;
+  const isFullBleed = pathname.startsWith('/chat') || pathname.startsWith('/graph');
 
   return (
     <div className="flex h-dvh bg-canvas text-text-primary">
@@ -128,33 +128,20 @@ export function AppShell() {
           <ul className="flex flex-col gap-0.5">
             {sectionItems.map(({ label, icon: Icon, to }) => (
               <li key={label}>
-                {to ? (
-                  <NavLink
-                    to={to}
-                    className={({ isActive }) =>
-                      cn(
-                        navItemBase,
-                        isActive
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                      )
-                    }
-                  >
-                    <Icon className="shrink-0" />
-                    {label}
-                  </NavLink>
-                ) : (
-                  <span
-                    aria-disabled="true"
-                    className={cn(navItemBase, 'cursor-not-allowed font-normal text-text-muted')}
-                  >
-                    <Icon className="shrink-0" />
-                    {label}
-                    <span className="ml-auto rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">
-                      {strings.common.comingSoon}
-                    </span>
-                  </span>
-                )}
+                <NavLink
+                  to={to}
+                  className={({ isActive }) =>
+                    cn(
+                      navItemBase,
+                      isActive
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                    )
+                  }
+                >
+                  <Icon className="shrink-0" />
+                  {label}
+                </NavLink>
               </li>
             ))}
           </ul>

@@ -4,12 +4,17 @@ import type {
   CollectionOut,
   ChunkOut,
   ConnectorOut,
+  ContradictionsOut,
   ConversationCreateInput,
   ConversationOut,
   DocType,
   DocumentDetailOut,
   DocumentOut,
   DocumentStatus,
+  EntityDetailOut,
+  EntityKind,
+  ExtractOut,
+  GraphOut,
   IngestJobOut,
   IngestJobStatus,
   MemberOut,
@@ -20,6 +25,7 @@ import type {
   ProviderOut,
   ProviderUpsertInput,
   ProviderVerifyOut,
+  RelatedOut,
   Role,
   SearchResultOut,
   SessionOut,
@@ -27,6 +33,7 @@ import type {
   SourceOut,
   SourceRunOut,
   SourceUpdateInput,
+  TimelineOut,
   TranscriptOut,
   UserOut,
 } from './types';
@@ -175,6 +182,14 @@ export type ListDocumentsParams = {
   offset?: number;
 };
 
+/** Paramètres de GET /graph (004-graphe). */
+export type GraphParams = {
+  entity_kind?: EntityKind;
+  collection_id?: string;
+  q?: string;
+  limit?: number;
+};
+
 export const api = {
   // Auth
   login: (email: string, password: string) =>
@@ -288,6 +303,27 @@ export const api = {
   // US4 — Viewer ancré : blob brut (via URL construite ailleurs) + transcript.
   getTranscript: (documentId: string, versionNo: number) =>
     request<TranscriptOut>(`/documents/${documentId}/versions/${versionNo}/transcript`),
+
+  // 004-graphe — graphe de connaissances (filtré par les collections, R1).
+  getGraph: (params: GraphParams = {}) => request<GraphOut>(`/graph${toQuery(params)}`),
+  getEntity: (id: string) => request<EntityDetailOut>(`/graph/entities/${id}`),
+  getEntityTimeline: (id: string) =>
+    request<TimelineOut>(`/graph/entities/${id}/timeline`),
+  // Sous-graphe centré (« Carte ») : même forme que /graph.
+  getEntityMap: (id: string, depth = 2) =>
+    request<GraphOut>(`/graph/entities/${id}/map${toQuery({ depth })}`),
+  // Documents liés (US2) : triés serveur par force du lien.
+  getRelated: (documentId: string) =>
+    request<RelatedOut>(`/documents/${documentId}/related`),
+  // Contradictions (US2) : 409 llm_required sans modèle → ApiError('llm_required').
+  getContradictions: (documentId: string) =>
+    request<ContradictionsOut>(`/documents/${documentId}/contradictions`, { method: 'POST' }),
+  // Extraction rétroactive (US4, admin) : idempotente, 409 si déjà en cours.
+  extractEntities: (collectionId?: string) =>
+    request<ExtractOut>('/graph/extract', {
+      method: 'POST',
+      body: collectionId ? { collection_id: collectionId } : {},
+    }),
 };
 
 /** URL brute d'un blob de version (viewer). Sert de clé de cache et d'identifiant. */

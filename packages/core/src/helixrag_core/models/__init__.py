@@ -21,6 +21,7 @@ from helixrag_core.models.document import (
     DocumentVersion,
 )
 from helixrag_core.models.entity import ChunkEntity, Entity, EntityKind, GraphEdge
+from helixrag_core.models.graph import ContradictionVerdict, normalize_pair
 from helixrag_core.models.source import (
     IngestJob,
     JobStatus,
@@ -41,6 +42,7 @@ __all__ = [
     "Collection",
     "CollectionMember",
     "CollectionRole",
+    "ContradictionVerdict",
     "Conversation",
     "ConversationStatus",
     "CredentialStatus",
@@ -65,4 +67,5 @@ __all__ = [
     "SourceStatus",
     "User",
     "UserRole",
+    "normalize_pair",
 ]

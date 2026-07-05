@@ -29,6 +29,22 @@ function StopIcon() {
   );
 }
 
+/** Icône « recherche approfondie » : loupe avec des rayons (exploration multi-étapes). */
+function DeepSearchIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="7" cy="7" r="4" stroke="currentColor" strokeWidth={1.5} />
+      <path d="m10 10 3 3" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
+      <path
+        d="M7 5v4M5 7h4"
+        stroke="currentColor"
+        strokeWidth={1.25}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function Composer({
   value,
   onChange,
@@ -36,6 +52,8 @@ export function Composer({
   onStop,
   streaming,
   disabled,
+  deepSearch = false,
+  onToggleDeepSearch,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -43,6 +61,9 @@ export function Composer({
   onStop: () => void;
   streaming: boolean;
   disabled?: boolean;
+  /** Mode recherche approfondie armé pour le prochain envoi (persistant par conversation). */
+  deepSearch?: boolean;
+  onToggleDeepSearch?: (next: boolean) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -68,6 +89,25 @@ export function Composer({
     <div className="border-t border-border bg-canvas px-4 py-3">
       <div className="mx-auto flex max-w-3xl flex-col gap-1.5">
         <div className="flex items-end gap-2 rounded-md border border-border bg-surface-1 p-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-ring/25">
+          {onToggleDeepSearch && (
+            <button
+              type="button"
+              onClick={() => onToggleDeepSearch(!deepSearch)}
+              disabled={disabled || streaming}
+              aria-pressed={deepSearch}
+              aria-label={deepSearch ? t.deepSearchOn : t.deepSearchOff}
+              title={t.deepSearchHint}
+              className={cn(
+                'inline-flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors duration-150',
+                deepSearch
+                  ? 'bg-accent-soft text-accent'
+                  : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                'disabled:cursor-not-allowed disabled:opacity-55',
+              )}
+            >
+              <DeepSearchIcon />
+            </button>
+          )}
           <textarea
             ref={ref}
             value={value}
@@ -110,7 +150,13 @@ export function Composer({
             </button>
           )}
         </div>
-        <p className="px-1 text-xs text-text-muted">{t.sendHint}</p>
+        <p className="flex items-center gap-1.5 px-1 text-xs text-text-muted">
+          {deepSearch && onToggleDeepSearch ? (
+            <span className="font-medium text-accent">{t.deepSearchOn}</span>
+          ) : (
+            t.sendHint
+          )}
+        </p>
       </div>
     </div>
   );
