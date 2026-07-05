@@ -333,3 +333,13 @@ export function TrashIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+/** Jauge / tableau de bord (006-admin-packaging) : demi-cadran avec aiguille. */
+export function GaugeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M2.5 11.5a5.5 5.5 0 1 1 11 0" />
+      <path d="M8 11.5 10.5 6.5" />
+    </svg>
+  );
+}

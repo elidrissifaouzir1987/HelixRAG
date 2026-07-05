@@ -1,8 +1,14 @@
-# HelixRAG — Architecture (Phase 0)
+# HelixRAG — Architecture
 
 **Nom produit UI : Omniscia** · Nom de code / dépôt : HelixRAG
-**Statut : SOUMIS À VALIDATION** — aucun code applicatif ne sera écrit avant approbation de ce document.
-**Date : 2026-07-05**
+**Statut : LIVRÉ** — les six phases 001→006 sont implémentées et validées live.
+Ce document conserve les **décisions d'origine (D1–D5)** telles qu'arbitrées en
+Phase 0, suivies d'une section **« État final réel »** qui note les évolutions
+constatées à la livraison. Date d'origine : 2026-07-05 · Mise à jour : 2026-07-06.
+
+> **Lire d'abord** : la section [État final réel](#état-final-réel-évolutions-depuis-la-phase-0)
+> décrit ce que fait réellement le produit livré ; les sections D1–D5 ci-dessous
+> documentent les décisions et leur justification, telles que prises en Phase 0.
 
 ## Contexte validé (arbitrages utilisateur)
 
@@ -20,10 +26,11 @@ reranking et vision.
 
 ---
 
-## 1. Décisions d'architecture à arbitrer
+## 1. Décisions d'origine (D1–D5)
 
-Chaque décision est présentée avec options et recommandation. **La validation de ce
-document vaut validation des recommandations**, sauf mention contraire de ta part.
+> Section **conservée telle qu'à la Phase 0** (trace des arbitrages). Chaque
+> décision est présentée avec options et recommandation. Les évolutions constatées
+> à la livraison sont notées dans [État final réel](#état-final-réel-évolutions-depuis-la-phase-0).
 
 ### D1 — Stack de données : best-of-breed vs Postgres-centrique
 
@@ -395,11 +402,81 @@ analyze`), tests à chaque étape, rapport fait/reste-à-faire en fin de feature
 
 ---
 
-## Récapitulatif des décisions attendues
+## Récapitulatif des décisions d'origine
 
-1. **D1** stack Postgres-centrique (B) — ou préfères-tu garder Qdrant (C) / la stack complète (A) ?
+1. **D1** stack Postgres-centrique (B).
 2. **D2** ML local-first sur GPU avec service `ml-inference` dédié.
 3. **D3** ARQ pour les workers.
 4. **D4** SearXNG + Brave pour le web.
 5. **D5** Auth JWT maison OIDC-ready, sans Keycloak.
 6. Phasage 001→006 ci-dessus.
+
+Toutes retenues. La section suivante note les évolutions d'implémentation.
+
+---
+
+## État final réel (évolutions depuis la Phase 0)
+
+Les décisions D1–D5 ont toutes été retenues ; l'implémentation a affiné plusieurs
+points. Sources de vérité : `specs/002…005/rapport-final.md`.
+
+### Données & retrieval (D1)
+
+- **`SearchBackend` à deux implémentations**, et non « pgvector seul » : un backend
+  **SQLite natif** (dev, zéro service) et un backend **Postgres/pgvector** (CI +
+  compose + prod) derrière la même interface. Le dev tourne sans Postgres ; le
+  passage à pgvector est un changement de `HELIXRAG_DATABASE_URL`.
+- Fusion **RRF** (vecteur + FTS) → **expansion graphe** (voisins 1–2 sauts) →
+  **rerank cross-encoder** GPU → **seuil de confiance**. Les **citations sont
+  construites côté serveur** : un `[n]` non résolu est laissé en texte brut (jamais
+  inventé).
+- **Migrations Alembic** `0001`→`0006`. Hors `prod`, `Base.metadata.create_all`
+  crée les tables manquantes au démarrage mais **n'ajoute pas** les colonnes d'une
+  migration ultérieure sur une base existante (gotcha documenté dans le README et
+  `installation.md`). En `prod`, schéma géré **exclusivement** par Alembic.
+
+### File de tâches (D3)
+
+- Deux implémentations derrière `JobQueue` : **`LocalJobQueue`** (dev natif :
+  l'ingestion s'exécute dans le process API, avec reprise sur redémarrage) et
+  **ARQ** (compose/prod, quand `HELIXRAG_REDIS_URL` est défini). La bascule est
+  automatique.
+
+### ML (D2)
+
+- Service `ml-inference` séparé (projet uv **indépendant**, torch cu128), endpoints
+  livrés : `/embed/text`, **`/rerank`**, `/embed/image`, `/transcribe`, `/ocr`,
+  **`/extract/document`** (docling → `DocumentIR`). Chargement paresseux,
+  **~11 Go de VRAM tout chargé** (mesuré RTX 5090). Mode hors-ligne strict via
+  `HF_HUB_OFFLINE=1` / `TRANSFORMERS_OFFLINE=1`. Diarisation `pyannote` optionnelle
+  (gated).
+
+### Chat, graphe, web (D2/D4)
+
+- **Chat SSE** complet (interruption propre, verrou 409), **duel** de modèles,
+  titres auto, suggestions, historique borné, **traces admin** (chunks
+  candidats/retenus, coût, tokens).
+- **Graphe** : entités/arêtes typées, requêtes `timeline` / `contradictions` /
+  `entity_map` / `related`, visualisation force-directed, **recherche approfondie**
+  (deep search) agentique à plan visible.
+- **Web opt-in** : déclencheur = **corpus vide** (par défaut) ou consentement
+  explicite (`force_web`) ; une question couverte par le corpus ne sort jamais sur
+  le web ; citations web distinctes des internes. SearXNG (compose) + Brave.
+- **8 connecteurs** livrés (D1 prévoyait la liste ; tous implémentés) : `upload`,
+  `folder`, `git`, `gdrive`, `crawler`, `rss`, `sharepoint`, `confluence`.
+
+### Administration & quotas (006)
+
+- Tableau de bord d'usage (volumes, **coût par fournisseur/modèle**, taux « aucune
+  source », top documents cités, santé), **quotas mensuels de coût par utilisateur**
+  (`users.monthly_cost_quota_usd`, migration `0006`) : dépassement → refus `402` des
+  modèles payants, **modèles locaux (coût 0) jamais bloqués**. Onboarding guidé +
+  jeu de démo. Aucune table nouvelle hors le champ quota — les statistiques sont des
+  **agrégats calculés à la demande** sur les tables existantes.
+
+### Déploiement
+
+- Images prod multi-stage (`infra/docker/*`), compose 7 services
+  (`infra/compose/docker-compose.dev.yml`), **manifestes Kubernetes de base**
+  commentés (`infra/k8s/`, migrations Alembic en **initContainer**, GPU sur
+  `ml-inference`). Pas de chart Helm (noté comme extension).

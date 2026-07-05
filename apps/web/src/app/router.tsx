@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { AdminPage } from '../pages/AdminPage';
 import { ChatPage } from '../pages/ChatPage';
 import { CollectionsPage } from '../pages/CollectionsPage';
 import { ConnectorsPage } from '../pages/ConnectorsPage';
@@ -28,6 +29,8 @@ export function AppRoutes() {
           <Route path="/collections" element={<CollectionsPage />} />
 
           <Route element={<RequireAdmin />}>
+            {/* 006-admin-packaging : tableau de bord d'administration */}
+            <Route path="/admin" element={<AdminPage />} />
             <Route path="/users" element={<UsersPage />} />
             {/* US2 : réglages fournisseurs (clés cloud), admin uniquement */}
             <Route path="/settings/providers" element={<ProvidersPage />} />

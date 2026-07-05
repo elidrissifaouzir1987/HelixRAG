@@ -1,0 +1,39 @@
+# EXEMPLE d'Ingress — adapter l'host, l'ingressClassName et le TLS à votre cluster.
+# Copier en ingress.yaml puis appliquer. Suppose un contrôleur ingress-nginx.
+#
+# Routage : le frontend (web) sert l'app et proxifie déjà /api vers l'API. On peut
+# donc router tout le trafic vers `web`. La règle /api explicite ci-dessous est
+# fournie si vous préférez exposer l'API directement (SSE = pas de mise en tampon).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: helixrag
+  namespace: helixrag
+  annotations:
+    # SSE (chat streamé) : désactiver la mise en tampon des réponses.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - omniscia.example.com
+      secretName: helixrag-tls   # certificat à fournir (cert-manager, etc.)
+  rules:
+    - host: omniscia.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 8000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

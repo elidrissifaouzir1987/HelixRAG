@@ -32,6 +32,15 @@ export function relativeDate(iso: string): string {
   return formatDate(iso);
 }
 
+/**
+ * Formate un montant en dollars (fr-FR : virgule décimale). Sous 0,01 $ mais non nul →
+ * « < 0,01 $ » ; zéro exact → « 0,00 $ ». Utilisé par le tableau de bord et le chat.
+ */
+export function formatUsd(usd: number): string {
+  if (usd > 0 && usd < 0.01) return '< 0,01 $';
+  return `${usd.toFixed(2).replace('.', ',')} $`;
+}
+
 /** Formate un timecode en secondes vers « mm:ss » (« h:mm:ss » au-delà d'une heure). */
 export function formatTimecode(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));

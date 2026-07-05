@@ -1,0 +1,9 @@
+# Namespace dédié à Omniscia (HelixRAG).
+# Tous les autres manifestes de infra/k8s/ ciblent ce namespace.
+#   kubectl apply -f infra/k8s/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: helixrag
+  labels:
+    app.kubernetes.io/part-of: helixrag

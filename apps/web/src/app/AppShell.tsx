@@ -5,6 +5,7 @@ import {
   ChatIcon,
   ChevronsUpDownIcon,
   FolderIcon,
+  GaugeIcon,
   GlobeIcon,
   GraphIcon,
   LibraryIcon,
@@ -38,6 +39,14 @@ const sectionItems: NavEntry[] = [
   { label: strings.nav.graph, icon: GraphIcon, to: '/graph' },
   { label: strings.nav.connectors, icon: PlugIcon, to: '/connectors' },
   { label: strings.nav.collections, icon: FolderIcon, to: '/collections' },
+];
+
+// Section Administration (admin uniquement) — « Tableau de bord » en tête (006).
+const adminItems: NavEntry[] = [
+  { label: strings.nav.dashboard, icon: GaugeIcon, to: '/admin' },
+  { label: strings.nav.users, icon: UsersIcon, to: '/users' },
+  { label: strings.nav.settings, icon: SettingsIcon, to: '/settings/providers' },
+  { label: strings.nav.webSettings, icon: GlobeIcon, to: '/settings/web' },
 ];
 
 const navItemBase =
@@ -153,54 +162,25 @@ export function AppShell() {
                 {strings.nav.admin}
               </p>
               <ul className="flex flex-col gap-0.5">
-                <li>
-                  <NavLink
-                    to="/users"
-                    className={({ isActive }) =>
-                      cn(
-                        navItemBase,
-                        isActive
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                      )
-                    }
-                  >
-                    <UsersIcon className="shrink-0" />
-                    {strings.nav.users}
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink
-                    to="/settings/providers"
-                    className={({ isActive }) =>
-                      cn(
-                        navItemBase,
-                        isActive
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                      )
-                    }
-                  >
-                    <SettingsIcon className="shrink-0" />
-                    {strings.nav.settings}
-                  </NavLink>
-                </li>
-                <li>
-                  <NavLink
-                    to="/settings/web"
-                    className={({ isActive }) =>
-                      cn(
-                        navItemBase,
-                        isActive
-                          ? 'bg-accent-soft text-accent'
-                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                      )
-                    }
-                  >
-                    <GlobeIcon className="shrink-0" />
-                    {strings.nav.webSettings}
-                  </NavLink>
-                </li>
+                {adminItems.map(({ label, icon: Icon, to }) => (
+                  <li key={label}>
+                    <NavLink
+                      to={to}
+                      end={to === '/admin'}
+                      className={({ isActive }) =>
+                        cn(
+                          navItemBase,
+                          isActive
+                            ? 'bg-accent-soft text-accent'
+                            : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                        )
+                      }
+                    >
+                      <Icon className="shrink-0" />
+                      {label}
+                    </NavLink>
+                  </li>
+                ))}
               </ul>
             </>
           )}

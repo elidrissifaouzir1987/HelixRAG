@@ -1,12 +1,15 @@
 import { ApiError, messageForCode } from './errors';
 import { strings } from './strings';
 import type {
+  AdminQuotaOut,
+  AdminStatsOut,
   CollectionOut,
   ChunkOut,
   ConnectorOut,
   ContradictionsOut,
   ConversationCreateInput,
   ConversationOut,
+  DemoSeedOut,
   DocType,
   DocumentDetailOut,
   DocumentOut,
@@ -341,6 +344,24 @@ export const api = {
       method: 'POST',
       body: collectionId ? { collection_id: collectionId } : {},
     }),
+
+  // 006-admin-packaging — tableau de bord, quotas, jeu de démo (admin uniquement)
+  getAdminStats: () => request<AdminStatsOut>('/admin/stats'),
+  getQuota: () => request<AdminQuotaOut>('/admin/quota'),
+  // Quota global : null = illimité (204 en retour).
+  updateQuota: (defaultMonthlyUsd: number | null) =>
+    request<void>('/admin/quota', {
+      method: 'PUT',
+      body: { default_monthly_usd: defaultMonthlyUsd },
+    }),
+  // Quota d'un utilisateur : null = hérite du quota global (204 en retour).
+  updateUserQuota: (userId: string, monthlyUsd: number | null) =>
+    request<void>(`/admin/users/${userId}/quota`, {
+      method: 'PUT',
+      body: { monthly_usd: monthlyUsd },
+    }),
+  // Génère et ingère le corpus de démo (202, idempotent côté serveur).
+  seedDemo: () => request<DemoSeedOut>('/demo/seed', { method: 'POST' }),
 };
 
 /** URL brute d'un blob de version (viewer). Sert de clé de cache et d'identifiant. */

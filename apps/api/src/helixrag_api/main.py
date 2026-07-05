@@ -14,9 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from helixrag_api.routers import (
+    admin_stats,
     auth,
     collections,
     conversations,
+    demo,
     documents,
     graph,
     health,
@@ -264,6 +266,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings_web.router,
         viewer.router,
         traces.router,
+        admin_stats.router,
+        demo.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

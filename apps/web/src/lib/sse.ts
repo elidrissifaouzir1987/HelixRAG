@@ -1,6 +1,6 @@
 import { getAccessToken, refreshSession } from './api';
 import { strings } from './strings';
-import type { ChatStreamHandlers } from './types';
+import type { ChatStreamHandlers, QuotaExceeded } from './types';
 
 /**
  * Client SSE du flux de réponse chat (contracts/sse.md).
@@ -131,14 +131,35 @@ export async function streamChat(path: string, options: StreamOptions): Promise<
     // Erreur de démarrage : on tente d'extraire le code du contrat d'erreur JSON.
     let code = 'provider_error';
     let message = strings.chat.errors.provider_error;
+    // 006 : la garde de quota renvoie 402 quota_exceeded {limit_usd, spent_usd, resets_at}
+    // AVANT tout flux ; on remonte ces champs pour un message dédié dans le fil.
+    let quota: QuotaExceeded | undefined;
     try {
-      const payload = (await response.json()) as { error?: { code?: string; message?: string } };
+      const payload = (await response.json()) as {
+        error?: {
+          code?: string;
+          message?: string;
+          limit_usd?: number;
+          spent_usd?: number;
+          resets_at?: string;
+        };
+      };
       if (payload.error?.code) code = payload.error.code;
       message = strings.chat.errors[code] ?? strings.errors[code] ?? message;
+      const e = payload.error;
+      if (
+        code === 'quota_exceeded' &&
+        e &&
+        typeof e.limit_usd === 'number' &&
+        typeof e.spent_usd === 'number' &&
+        typeof e.resets_at === 'string'
+      ) {
+        quota = { limit_usd: e.limit_usd, spent_usd: e.spent_usd, resets_at: e.resets_at };
+      }
     } catch {
       /* corps non JSON : message générique */
     }
-    handlers.onError?.({ code, message });
+    handlers.onError?.({ code, message, quota });
     return;
   }
 

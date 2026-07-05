@@ -1,0 +1,97 @@
+# API FastAPI (Deployment + Service).
+# Le schéma est appliqué par un initContainer Alembic AVANT le démarrage de l'API
+# (en prod, HELIXRAG_ENV=prod → create_all désactivé, migrations autoritaires).
+#
+# Remplacer l'image `helixrag/api:latest` par votre registre après build de
+# infra/docker/api.Dockerfile.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: helixrag
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      initContainers:
+        # Migrations Alembic : `alembic upgrade head` depuis apps/api.
+        # env.py lit HELIXRAG_DATABASE_URL et écrase l'URL de alembic.ini.
+        - name: migrate
+          image: helixrag/api:latest
+          workingDir: /app/apps/api
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: HELIXRAG_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: helixrag-secrets
+                  key: HELIXRAG_DATABASE_URL
+      containers:
+        - name: api
+          image: helixrag/api:latest
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: HELIXRAG_ENV
+              value: "prod"
+            - name: HELIXRAG_REDIS_URL
+              value: "redis://redis:6379/0"
+            - name: HELIXRAG_ML_INFERENCE_URL
+              value: "http://ml-inference:8100"
+            - name: HELIXRAG_BLOB_DIR
+              value: "/app/data/blobs"
+          envFrom:
+            - secretRef:
+                name: helixrag-secrets
+          volumeMounts:
+            - name: blobdata
+              mountPath: /app/data/blobs
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+      volumes:
+        # Blobs partagés API/workers. En multi-nœuds, remplacer par un PVC
+        # ReadWriteMany (NFS/CephFS) ou un BlobStore S3.
+        - name: blobdata
+          persistentVolumeClaim:
+            claimName: blobdata
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: blobdata
+  namespace: helixrag
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: helixrag
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http

@@ -59,6 +59,27 @@ def price_of(model_id: str) -> tuple[float, float]:
     return 0.0, 0.0
 
 
+def is_paid_model(model_id: str) -> bool:
+    """Un modèle est PAYANT si son prix entrée ou sortie est > 0 (catalogue statique).
+
+    Les modèles absents du catalogue (Ollama local, modèles inconnus) coûtent 0 par
+    construction → jamais payants → jamais bloqués par le quota (constitution I, R2).
+    """
+    price_in, price_out = price_of(model_id)
+    return price_in > 0.0 or price_out > 0.0
+
+
+def provider_of(model_id: str) -> str:
+    """Fournisseur d'un modèle du catalogue statique, sinon « autre » (006, R1).
+
+    Sert au regroupement analytique des coûts par fournisseur : les modèles hors
+    catalogue (Ollama local, modèles personnalisés) sont agrégés sous « autre »."""
+    for m in STATIC_CATALOG:
+        if m.id == model_id:
+            return m.provider
+    return "autre"
+
+
 def estimate_cost_usd(model_id: str, input_tokens: int, output_tokens: int) -> float:
     price_in, price_out = price_of(model_id)
     return (input_tokens / 1_000_000) * price_in + (output_tokens / 1_000_000) * price_out

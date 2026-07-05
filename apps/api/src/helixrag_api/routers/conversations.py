@@ -48,6 +48,7 @@ from helixrag_core.models.chat import (
 )
 from helixrag_core.retrieval import select_search_backend
 from helixrag_core.services import conversation_service as convo
+from helixrag_core.services import quota_service
 from helixrag_core.websearch.provider import WebSearchProvider
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -541,6 +542,13 @@ async def post_message(
     # Duel et recherche approfondie sont exclusifs (contrat api.md §Chat).
     if body.deep_search and body.duel_model_id is not None:
         raise DeepSearchDuelConflictError()
+    # Garde de quota (006, R2) AVANT tout stream/message : si le modèle demandé est
+    # payant et que la consommation du mois atteint le quota effectif → 402. En duel,
+    # on vérifie les DEUX modèles (le premier payant qui dépasse fait échouer le duel
+    # entier — pas de duel partiel, contrat api.md §Garde de quota).
+    await quota_service.ensure_within_quota(session, user, conversation.model_id)
+    if body.duel_model_id is not None:
+        await quota_service.ensure_within_quota(session, user, body.duel_model_id)
     # « Étendre au web » (005) : force_web n'a de sens qu'avec un fournisseur web
     # configuré. On refuse tôt (409 web_unavailable) si aucun n'est disponible —
     # force_web implique l'activation PONCTUELLE (le web_enabled de la conversation
@@ -573,6 +581,8 @@ async def regenerate(
     settings: SettingsDep,
 ) -> EventSourceResponse:
     conversation = await convo.get_owned_conversation(session, user, conversation_id)
+    # Garde de quota (006, R2) : régénérer relance le modèle courant — même règle.
+    await quota_service.ensure_within_quota(session, user, conversation.model_id)
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
         raise GenerationInProgressError()

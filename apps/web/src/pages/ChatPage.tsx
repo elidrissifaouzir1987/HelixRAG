@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { GlobeIcon, PanelRightIcon } from '../components/icons';
@@ -14,11 +14,14 @@ import type {
   ConversationOut,
   MessageOut,
   ModelOut,
+  QuotaExceeded,
   SseError,
   SsePlanStep,
   SseWebSearch,
 } from '../lib/types';
 import { isWebCitation } from '../lib/types';
+import { jobsRefetchInterval, ingestJobsQueryKey, isActiveJob } from '../lib/ingest';
+import { useAuthStore } from '../stores/auth';
 import { WebToggle } from './chat/WebToggle';
 import { ChatThread } from './chat/ChatThread';
 import { Composer } from './chat/Composer';
@@ -26,6 +29,8 @@ import { ConversationSidebar } from './chat/ConversationSidebar';
 import type { DuelBranch } from './chat/DuelColumns';
 import { DuelControl } from './chat/DuelControl';
 import { LOCAL_PROVIDER, ModelSelector } from './chat/ModelSelector';
+import { OnboardingScreen } from './chat/OnboardingScreen';
+import { dismissOnboarding, isOnboardingDismissed } from './chat/onboarding';
 import { ScopeControl } from './chat/ScopeControl';
 import { SourcesPanel } from './chat/SourcesPanel';
 import { SourceViewer } from './chat/viewer/SourceViewer';
@@ -74,8 +79,16 @@ export function ChatPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  const user = useAuthStore((state) => state.user);
+  const isAdmin = user?.role === 'admin';
+
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
+
+  // 006 : erreur 402 quota_exceeded du dernier envoi → message dédié dans le fil.
+  const [quotaError, setQuotaError] = useState<QuotaExceeded | null>(null);
+  // 006 : onboarding « corpus vide » masqué (dismiss persistant localStorage).
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() => isOnboardingDismissed());
 
   // Brouillon déposé par l'écran Graphe (« Poser une question ») — consommé une fois.
   useEffect(() => {
@@ -128,6 +141,51 @@ export function ChatPage() {
     staleTime: 5 * 60_000,
   });
   const collections = collectionsQuery.data ?? [];
+
+  // 006 — corpus vide ? On lit le total des documents (limit 1 : on veut juste le compte).
+  const documentsQuery = useQuery({
+    queryKey: ['documents', 'onboarding-count'],
+    queryFn: () => api.listDocuments({ limit: 1 }),
+    staleTime: 30_000,
+  });
+  const documentCount = documentsQuery.data?.total ?? 0;
+
+  // Onboarding « latché » pour la session : une fois qu'on a observé un corpus vide, on
+  // garde le parcours affiché (même quand les premiers documents arrivent, pour cocher les
+  // étapes ② et ③) jusqu'à ce que l'utilisateur le masque OU pose une question.
+  const [onboardingLatched, setOnboardingLatched] = useState(false);
+  useEffect(() => {
+    if (documentsQuery.isSuccess && documentCount === 0) setOnboardingLatched(true);
+  }, [documentsQuery.isSuccess, documentCount]);
+  const showOnboarding = !onboardingDismissed && onboardingLatched;
+
+  // File d'ingestion : compteur des jobs actifs pour l'étape ② (polling conditionnel).
+  const ingestJobsQuery = useQuery({
+    queryKey: ingestJobsQueryKey,
+    queryFn: () => api.listIngestJobs(),
+    enabled: showOnboarding,
+    refetchInterval: (query) => jobsRefetchInterval(query.state.data),
+  });
+  const ingestJobsData = ingestJobsQuery.data;
+  const activeJobs = (ingestJobsData ?? []).filter(isActiveJob).length;
+
+  // Pendant l'onboarding, chaque mise à jour de la file d'ingestion peut faire apparaître
+  // de nouveaux documents : on rafraîchit alors le compteur pour cocher les étapes.
+  useEffect(() => {
+    if (showOnboarding && ingestJobsData) {
+      void queryClient.invalidateQueries({ queryKey: ['documents', 'onboarding-count'] });
+    }
+  }, [showOnboarding, ingestJobsData, queryClient]);
+
+  const seedMutation = useMutation({
+    mutationFn: () => api.seedDemo(),
+    onSuccess: () => {
+      toast({ title: strings.onboarding.seedStarted, variant: 'success' });
+      void queryClient.invalidateQueries({ queryKey: ingestJobsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: ['documents', 'onboarding-count'] });
+    },
+    onError: () => toast({ title: strings.onboarding.seedError, variant: 'danger' }),
+  });
 
   const messagesQuery = useQuery({
     queryKey: ['messages', conversationId],
@@ -269,6 +327,7 @@ export function ChatPage() {
       setStreaming(true);
       setStream({ ...EMPTY_STREAM });
       setActiveRank(null);
+      setQuotaError(null);
 
       const errored: { value: SseError | null } = { value: null };
 
@@ -357,9 +416,13 @@ export function ChatPage() {
       setStreaming(false);
 
       if (errored.value) {
-        // 409 web_unavailable (« Étendre au web » sans fournisseur/activation) :
-        // message explicatif + orientation vers les réglages / l'administrateur.
-        if (errored.value.code === 'web_unavailable') {
+        // 006 : 402 quota_exceeded → message dédié dans le fil (pas un toast générique),
+        // avec plafond, consommé, échéance et suggestion de modèle local.
+        if (errored.value.code === 'quota_exceeded' && errored.value.quota) {
+          setQuotaError(errored.value.quota);
+        } else if (errored.value.code === 'web_unavailable') {
+          // 409 web_unavailable (« Étendre au web » sans fournisseur/activation) :
+          // message explicatif + orientation vers les réglages / l'administrateur.
           toast({
             title: t.errors.web_unavailable,
             description: t.extendToWebUnavailable,
@@ -598,9 +661,19 @@ export function ChatPage() {
     setActiveRank(null);
     setDuelModelId(null);
     setViewerCitation(null);
+    setQuotaError(null);
   }, [conversationId]);
 
-  const hasContent = messages.length > 0 || streaming || stream.duel !== null;
+  const handleAskDemo = useCallback(() => {
+    setDraft(strings.onboarding.demoQuestion);
+  }, []);
+
+  const handleDismissOnboarding = useCallback(() => {
+    dismissOnboarding();
+    setOnboardingDismissed(true);
+  }, []);
+
+  const hasContent = messages.length > 0 || streaming || stream.duel !== null || quotaError !== null;
   const suggestions = stream.suggestions.length > 0 ? stream.suggestions : persistedSuggestions;
 
   /* --------------------------------------------------------------- */
@@ -695,6 +768,7 @@ export function ChatPage() {
             duelBranches={stream.duel}
             planSteps={stream.plan}
             webSearch={stream.webSearch}
+            quotaError={quotaError}
             canExtendToWeb={canExtendToWeb}
             activeRank={activeRank}
             suggestions={suggestions}
@@ -703,6 +777,16 @@ export function ChatPage() {
             onExtendToWeb={() => void handleExtendToWeb()}
             onSuggestion={(text) => void sendMessage(text)}
             onChooseDuel={(messageId) => void handleChooseDuel(messageId)}
+          />
+        ) : showOnboarding ? (
+          <OnboardingScreen
+            isAdmin={isAdmin}
+            documentCount={documentCount}
+            activeJobs={activeJobs}
+            seeding={seedMutation.isPending}
+            onSeedDemo={() => seedMutation.mutate()}
+            onAskDemo={handleAskDemo}
+            onDismiss={handleDismissOnboarding}
           />
         ) : (
           <WelcomeScreen onExample={(question) => void sendMessage(question)} />

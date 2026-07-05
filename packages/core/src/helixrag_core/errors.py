@@ -107,3 +107,21 @@ class ExtractionInProgressError(AppError):
     code = "extraction_in_progress"
     status = 409
     default_message = "Une extraction d'entités est déjà en cours sur ce périmètre"
+
+
+# ── Administration & quotas (006) ──
+
+
+class QuotaExceededError(AppError):
+    """Quota mensuel de coût atteint sur un modèle payant (FR-002, R2).
+
+    `details` = {limit_usd, spent_usd, resets_at} : plafond effectif, consommation du
+    mois et échéance (1er du mois suivant, ISO). Les modèles locaux (prix 0) ne sont
+    jamais bloqués — cette erreur ne concerne que les modèles à coût non nul."""
+
+    code = "quota_exceeded"
+    status = 402
+    default_message = (
+        "Quota mensuel de coût atteint : les modèles payants sont indisponibles "
+        "jusqu'au renouvellement. Les modèles locaux restent utilisables."
+    )

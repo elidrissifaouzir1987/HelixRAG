@@ -5,11 +5,12 @@ import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { cn } from '../../lib/cn';
 import { strings } from '../../lib/strings';
-import type { MessageOut, ModelOut, SsePlanStep, SseWebSearch } from '../../lib/types';
+import type { MessageOut, ModelOut, QuotaExceeded, SsePlanStep, SseWebSearch } from '../../lib/types';
 import type { DuelBranch } from './DuelColumns';
 import { DuelColumns } from './DuelColumns';
 import { MarkdownMessage } from './MarkdownMessage';
 import { PlanSteps } from './PlanSteps';
+import { QuotaMessage } from './QuotaMessage';
 import { WebSearchIndicator } from './WebSearchIndicator';
 
 const t = strings.chat;
@@ -61,6 +62,8 @@ interface ChatThreadProps {
   planSteps: SsePlanStep[];
   /** État de la recherche web en cours (005-web-agentique) ; null si pas de bascule. */
   webSearch: SseWebSearch | null;
+  /** Garde de quota (006) : 402 quota_exceeded du dernier envoi ; null sinon. */
+  quotaError: QuotaExceeded | null;
   /**
    * « Étendre au web » disponible sous la dernière réponse : true si la conversation
    * a le web possible ET que la réponse n'a aucune source interne. null = masqué.
@@ -97,6 +100,7 @@ export function ChatThread({
   duelBranches,
   planSteps,
   webSearch,
+  quotaError,
   canExtendToWeb,
   activeRank,
   suggestions,
@@ -111,7 +115,7 @@ export function ChatThread({
   // Suivi du flux : on colle au bas à chaque mise à jour du contenu streamé.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, streamingContent, duelBranches, planSteps, webSearch]);
+  }, [messages.length, streamingContent, duelBranches, planSteps, webSearch, quotaError]);
 
   const duelGroups = useDuelGroups(messages);
   const renderedGroups = new Set<string>();
@@ -241,6 +245,9 @@ export function ChatThread({
             )}
           </div>
         )}
+
+        {/* Garde de quota (006) : message dédié après le dernier envoi bloqué (402). */}
+        {quotaError && <QuotaMessage quota={quotaError} />}
 
         {(showRegenerate || (canExtendToWeb && !streaming)) && (
           <div className="flex flex-wrap items-center gap-2">

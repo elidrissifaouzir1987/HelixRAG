@@ -51,6 +51,7 @@ export const strings = {
     graph: 'Graphe',
     connectors: 'Connecteurs',
     collections: 'Collections',
+    dashboard: 'Tableau de bord',
     users: 'Utilisateurs',
     settings: 'Fournisseurs',
     webSettings: 'Recherche web',
@@ -553,7 +554,21 @@ export const strings = {
         'La recherche approfondie et le duel de modèles ne peuvent pas être combinés.',
       web_unavailable:
         'La recherche web n’est pas configurée ou n’est pas activée pour cette conversation.',
+      quota_exceeded: 'Plafond de dépenses mensuel atteint.',
     } as Record<string, string>,
+
+    // Garde de quota (006-admin-packaging) — message dédié dans le fil (402)
+    quota: {
+      title: 'Plafond de dépenses atteint',
+      description:
+        'Votre consommation du mois a atteint le plafond fixé pour les modèles payants.',
+      limitLabel: 'Plafond mensuel',
+      spentLabel: 'Consommé ce mois',
+      resetsLabel: 'Réinitialisation',
+      resetsValue: (date: string) => `le ${date}`,
+      localSuggestion:
+        'Passez sur un modèle local (gratuit) pour continuer sans limite, ou demandez à votre administrateur de relever votre plafond.',
+    },
   },
 
   // Viewer ancré (US4) — ouverture d'une source au bon endroit
@@ -807,5 +822,121 @@ export const strings = {
     contradictionPassageA: 'Passage A',
     contradictionPassageB: 'Passage B',
     contradictionJustification: 'Pourquoi ces passages se contredisent',
+  },
+
+  admin: {
+    title: 'Tableau de bord',
+    description: 'La santé, les coûts et l’usage de votre plateforme Omniscia en un coup d’œil.',
+    loadError: 'Impossible de charger le tableau de bord',
+
+    // Cartes « volumes »
+    volumesLabel: 'Volumes',
+    volumeDocuments: 'Documents',
+    volumeChunks: 'Passages',
+    volumeEntities: 'Entités',
+    volumeConversations: 'Conversations',
+    volumeUsers: 'Utilisateurs',
+
+    // Carte « coûts »
+    costsTitle: 'Coûts',
+    costsMonthLabel: 'Ce mois-ci',
+    costsTotalLabel: (total: string) => `Total cumulé : ${total}`,
+    costsByModelLabel: 'Par modèle',
+    costsByProviderLabel: 'Par fournisseur',
+    costsMessages: (n: number) => (n === 1 ? '1 message' : `${n} messages`),
+    costsEmpty: 'Aucune dépense enregistrée ce mois-ci.',
+    costBarLabel: (model: string, cost: string) => `${model} : ${cost}`,
+
+    // Carte « qualité »
+    qualityTitle: 'Qualité des réponses',
+    noSourceRateLabel: 'Réponses sans source (30 j)',
+    noSourceRateHint:
+      'Part des réponses n’ayant cité aucun passage du corpus sur les 30 derniers jours. Un taux élevé signale un corpus à enrichir.',
+    topDocumentsLabel: 'Documents les plus cités',
+    topDocumentsEmpty: 'Aucune citation pour le moment.',
+    citationsCount: (n: number) => (n === 1 ? '1 citation' : `${n} citations`),
+    recentQuestionsLabel: 'Dernières questions',
+    recentQuestionsEmpty: 'Aucune question posée pour le moment.',
+
+    // Carte « santé »
+    healthTitle: 'Santé de la plateforme',
+    healthApi: 'API',
+    healthMl: 'Analyse ML',
+    healthOllama: 'Modèle local',
+    healthUp: 'Opérationnel',
+    healthDown: 'Indisponible',
+    pendingJobsLabel: 'Jobs en attente',
+    pendingJobsValue: (n: number) => (n === 1 ? '1 job en attente' : `${n} jobs en attente`),
+    viewQueue: 'Voir la file d’ingestion',
+    sourcesInErrorLabel: 'Sources en erreur',
+    sourcesInErrorValue: (n: number) =>
+      n === 0 ? 'Aucune source en erreur' : n === 1 ? '1 source en erreur' : `${n} sources en erreur`,
+    allHealthy: 'Tout est opérationnel.',
+
+    // Table « utilisateurs » + quotas
+    usersTitle: 'Consommation par utilisateur',
+    usersLoadError: 'Impossible de charger la consommation',
+    colUser: 'Utilisateur',
+    colMonthCost: 'Ce mois-ci',
+    colQuota: 'Quota mensuel',
+    quotaInherited: 'Global',
+    quotaUnlimited: 'Illimité',
+    editQuotaLabel: (email: string) => `Modifier le quota de ${email}`,
+    quotaPlaceholder: 'vide = hérite',
+    quotaSaved: 'Quota mis à jour',
+    quotaError: 'Impossible d’enregistrer le quota',
+    quotaFieldHint: 'Montant en dollars. Laissez vide pour hériter du quota global.',
+    saveQuota: 'Enregistrer',
+    cancelQuota: 'Annuler',
+
+    // Quota global
+    globalQuotaTitle: 'Quota mensuel global',
+    globalQuotaHint:
+      'Plafond de dépenses par défaut, appliqué aux utilisateurs sans quota propre. Laissez vide pour ne pas limiter.',
+    globalQuotaLabel: 'Quota par défaut',
+    globalQuotaSaved: 'Quota global mis à jour',
+    globalQuotaUnlimited: 'Aucune limite',
+  },
+
+  onboarding: {
+    stepsLabel: 'Premiers pas',
+    title: 'Bienvenue dans Omniscia',
+    description:
+      'Votre base de connaissances est vide. Trois étapes suffisent pour poser votre première question.',
+    skip: 'Passer',
+
+    // Étape ① — ajouter des connaissances
+    step1Title: 'Ajoutez vos connaissances',
+    step1DescriptionAdmin:
+      'Chargez le jeu de démonstration pour explorer Omniscia tout de suite, ou importez vos propres documents.',
+    step1DescriptionMember:
+      'Demandez à votre administrateur d’ajouter des documents, ou importez-en depuis la Bibliothèque si vous y êtes autorisé.',
+    seedDemo: 'Charger le jeu de démo',
+    seedStarted: 'Jeu de démo en cours d’ingestion',
+    seedError: 'Impossible de charger le jeu de démo',
+    openLibrary: 'Ouvrir la Bibliothèque',
+    askAdmin: 'Demandez à votre administrateur',
+
+    // Étape ② — l'ingestion travaille
+    step2Title: 'L’ingestion travaille',
+    step2Description:
+      'Vos documents sont analysés, découpés et indexés. Cette étape se coche automatiquement.',
+    step2Active: (n: number) =>
+      n === 1 ? '1 document en cours d’ingestion…' : `${n} documents en cours d’ingestion…`,
+    step2Idle: 'En attente de documents à ingérer.',
+    step2Done: 'Corpus prêt à être interrogé.',
+
+    // Étape ③ — première question
+    step3Title: 'Posez votre première question',
+    step3Description:
+      'Interrogez votre corpus en langage naturel : la réponse citera ses sources.',
+    step3Cta: 'Poser une question de démo',
+    step3Waiting: 'Disponible dès qu’un document est ingéré.',
+    demoQuestion: 'Que contient ma base de connaissances ?',
+
+    // États des étapes (a11y)
+    stateDone: 'Terminée',
+    statePending: 'En attente',
+    stateCurrent: 'En cours',
   },
 } as const;

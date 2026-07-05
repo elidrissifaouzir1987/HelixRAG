@@ -480,6 +480,11 @@ export interface SseError {
   code: string;
   message: string;
   message_id?: string;
+  /**
+   * 006-admin-packaging : présent quand `code === 'quota_exceeded'` (402 avant flux).
+   * Porte le plafond, la consommation du mois et la date de réinitialisation.
+   */
+  quota?: QuotaExceeded;
 }
 
 /** Callbacks typés d'un flux de réponse chat. */
@@ -672,4 +677,106 @@ export interface ContradictionsOut {
 /** Réponse de POST /graph/extract (admin) : travaux mis en file. */
 export interface ExtractOut {
   jobs: IngestJobOut[];
+}
+
+/* ------------------------------------------------------------------ */
+/* 006-admin-packaging — tableau de bord admin, quotas, jeu de démo    */
+/* ------------------------------------------------------------------ */
+
+/** Volumes du corpus (GET /admin/stats). */
+export interface AdminVolumes {
+  documents: number;
+  chunks: number;
+  entities: number;
+  conversations: number;
+  users: number;
+}
+
+/** Coût mensuel d'un fournisseur (répartition). */
+export interface AdminCostByProvider {
+  provider: string;
+  month_usd: number;
+}
+
+/** Coût mensuel d'un modèle (micro-barre + nombre de messages). */
+export interface AdminCostByModel {
+  model_id: string;
+  month_usd: number;
+  messages: number;
+}
+
+/** Coûts du mois courant + total cumulé, ventilés par fournisseur et par modèle. */
+export interface AdminCosts {
+  month_usd: number;
+  total_usd: number;
+  by_provider: AdminCostByProvider[];
+  by_model: AdminCostByModel[];
+}
+
+/** Un document parmi les plus cités (qualité). */
+export interface AdminTopDocument {
+  id: string;
+  title: string;
+  citations: number;
+}
+
+/** Une des dernières questions posées (qualité). */
+export interface AdminRecentQuestion {
+  content: string;
+  created_at: string;
+  model_id: string | null;
+}
+
+/** Signaux de qualité : taux « aucune source » 30 j, top documents, questions récentes. */
+export interface AdminQuality {
+  no_source_rate_30d: number;
+  top_documents: AdminTopDocument[];
+  recent_questions: AdminRecentQuestion[];
+}
+
+/** Santé de la plateforme : services, jobs en attente, sources en erreur. */
+export interface AdminHealth {
+  api: boolean;
+  ml: boolean;
+  ollama: boolean;
+  pending_jobs: number;
+  sources_in_error: number;
+}
+
+/** Consommation et quota d'un utilisateur (édition inline). */
+export interface AdminUserUsage {
+  id: string;
+  email: string;
+  month_cost_usd: number;
+  /** Quota mensuel propre ; null = hérite du quota global. */
+  quota_usd: number | null;
+}
+
+/** Réponse de GET /admin/stats (admin uniquement). */
+export interface AdminStatsOut {
+  volumes: AdminVolumes;
+  costs: AdminCosts;
+  quality: AdminQuality;
+  health: AdminHealth;
+  users: AdminUserUsage[];
+}
+
+/** Réponse de GET /admin/quota : quota mensuel global (null = illimité). */
+export interface AdminQuotaOut {
+  default_monthly_usd: number | null;
+}
+
+/** Réponse de POST /demo/seed : jobs d'ingestion mis en file. */
+export interface DemoSeedOut {
+  jobs: IngestJobOut[];
+}
+
+/**
+ * Détail d'une erreur 402 `quota_exceeded` (garde de quota chat). Le modèle demandé a
+ * un prix > 0 et la consommation du mois a atteint le quota effectif de l'utilisateur.
+ */
+export interface QuotaExceeded {
+  limit_usd: number;
+  spent_usd: number;
+  resets_at: string;
 }

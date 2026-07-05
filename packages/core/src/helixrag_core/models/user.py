@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Enum, ForeignKey, String, Uuid
+from sqlalchemy import Enum, Float, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from helixrag_core.db import Base, TimestampMixin
@@ -35,6 +35,9 @@ class User(TimestampMixin, Base):
     display_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[UserRole] = mapped_column(_role_column(), default=UserRole.MEMBER)
     is_active: Mapped[bool] = mapped_column(default=True)
+    # Surcharge de quota mensuel de coût (006, FR-002) : None = hérite du quota global
+    # (app_settings `quota.default_monthly_usd`), qui vaut lui-même None = illimité.
+    monthly_cost_quota_usd: Mapped[float | None] = mapped_column(Float, default=None)
 
 
 class RefreshSession(TimestampMixin, Base):

@@ -1,0 +1,43 @@
+# Workers ARQ (ingestion, syncs, enrichissement).
+# Même image que l'API, commande différente (arq …WorkerSettings). Pas de Service :
+# les workers consomment la file Redis, ils n'exposent rien.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workers
+  namespace: helixrag
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: workers
+  template:
+    metadata:
+      labels:
+        app: workers
+    spec:
+      containers:
+        - name: workers
+          image: helixrag/api:latest
+          command: ["arq", "helixrag_workers.main.WorkerSettings"]
+          env:
+            - name: HELIXRAG_ENV
+              value: "prod"
+            - name: HELIXRAG_REDIS_URL
+              value: "redis://redis:6379/0"
+            - name: HELIXRAG_ML_INFERENCE_URL
+              value: "http://ml-inference:8100"
+            - name: HELIXRAG_BLOB_DIR
+              value: "/app/data/blobs"
+          envFrom:
+            - secretRef:
+                name: helixrag-secrets
+          volumeMounts:
+            - name: blobdata
+              mountPath: /app/data/blobs
+      volumes:
+        # Même claim que l'API (RWO ici → colocaliser api+workers sur un nœud, ou
+        # basculer sur RWX / S3 en multi-nœuds).
+        - name: blobdata
+          persistentVolumeClaim:
+            claimName: blobdata

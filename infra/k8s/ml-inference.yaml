@@ -1,0 +1,76 @@
+# Service ml-inference (GPU). Requiert un nœud avec GPU NVIDIA + le device plugin
+# (nvidia.com/gpu) installé sur le cluster.
+#
+# Le PVC met en cache les modèles Hugging Face/Whisper (~11 Go) → évite le
+# re-téléchargement à chaque redémarrage de pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-inference
+  namespace: helixrag
+spec:
+  # 1 seule réplique : elle possède le GPU. Monter à l'échelle = 1 GPU par pod.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ml-inference
+  template:
+    metadata:
+      labels:
+        app: ml-inference
+    spec:
+      containers:
+        - name: ml-inference
+          image: helixrag/ml-inference:latest
+          ports:
+            - containerPort: 8100
+              name: http
+          env:
+            # Après le premier remplissage du cache, ces flags garantissent zéro
+            # connexion sortante (SC-002). Retirer pour le tout premier démarrage.
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: TRANSFORMERS_OFFLINE
+              value: "1"
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: mlcache
+              mountPath: /root/.cache
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8100
+            initialDelaySeconds: 20
+            periodSeconds: 15
+      volumes:
+        - name: mlcache
+          persistentVolumeClaim:
+            claimName: mlcache
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mlcache
+  namespace: helixrag
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-inference
+  namespace: helixrag
+spec:
+  selector:
+    app: ml-inference
+  ports:
+    - port: 8100
+      targetPort: 8100
+      name: http

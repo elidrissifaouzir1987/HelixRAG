@@ -10,6 +10,7 @@ import { streamChat } from '../lib/sse';
 import { strings } from '../lib/strings';
 import type { ChatStreamHandlers } from '../lib/types';
 import {
+  adminUser,
   citationCited,
   citationUncited,
   citationWeb,
@@ -17,10 +18,14 @@ import {
   collectionB,
   conversationA,
   conversationWeb,
+  jobRunning,
+  memberUser,
   messageAssistant,
   messageUser,
   models,
 } from '../test/fixtures';
+import { useAuthStore } from '../stores/auth';
+import { ONBOARDING_DISMISSED_KEY } from './chat/onboarding';
 import { ChatPage } from './ChatPage';
 
 vi.mock('../lib/api', () => ({
@@ -33,6 +38,10 @@ vi.mock('../lib/api', () => ({
     updateConversation: vi.fn(),
     deleteConversation: vi.fn(),
     chooseDuel: vi.fn(),
+    // 006 : onboarding « corpus vide » + jeu de démo.
+    listDocuments: vi.fn(),
+    listIngestJobs: vi.fn(),
+    seedDemo: vi.fn(),
   },
   setAccessToken: vi.fn(),
   configureApi: vi.fn(),
@@ -89,6 +98,12 @@ function installOpenStream() {
 describe('ChatPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    // Par défaut : corpus non vide (pas d'onboarding) et utilisateur admin.
+    useAuthStore.setState({ user: adminUser, status: 'authenticated' });
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 5 });
+    vi.mocked(api.listIngestJobs).mockResolvedValue([]);
+    vi.mocked(api.seedDemo).mockResolvedValue({ jobs: [] });
     vi.mocked(api.listModels).mockResolvedValue(models);
     vi.mocked(api.listConversations).mockResolvedValue([]);
     vi.mocked(api.listCollections).mockResolvedValue([collectionA, collectionB]);
@@ -671,5 +686,113 @@ describe('ChatPage', () => {
     await user.click(await screen.findByRole('button', { name: t.extendToWeb }));
 
     expect(await screen.findByText(t.extendToWebUnavailable)).toBeInTheDocument();
+  });
+
+  /* --------------------------------------------------------------- */
+  /* 006-admin-packaging — garde de quota (402) dans le fil            */
+  /* --------------------------------------------------------------- */
+
+  it('un 402 quota_exceeded affiche un message dédié dans le fil (pas un toast)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    vi.mocked(streamChat).mockImplementation(async (_path, opts) => {
+      opts.onError?.({
+        code: 'quota_exceeded',
+        message: t.errors.quota_exceeded,
+        quota: { limit_usd: 20, spent_usd: 20.5, resets_at: '2026-08-01T00:00:00Z' },
+      });
+    });
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Question coûteuse');
+    await user.click(screen.getByRole('button', { name: t.send }));
+
+    // Message dédié (role alert) avec plafond, consommé et suggestion locale.
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText(t.quota.title)).toBeInTheDocument();
+    expect(within(alert).getByText('20,00 $')).toBeInTheDocument();
+    expect(within(alert).getByText('20,50 $')).toBeInTheDocument();
+    expect(within(alert).getByText(t.quota.localSuggestion)).toBeInTheDocument();
+  });
+
+  /* --------------------------------------------------------------- */
+  /* 006-admin-packaging — onboarding « corpus vide »                  */
+  /* --------------------------------------------------------------- */
+
+  it('corpus vide (admin) : affiche l’onboarding 3 étapes avec le bouton jeu de démo', async () => {
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 0 });
+    renderPage();
+
+    expect(await screen.findByText(strings.onboarding.title)).toBeInTheDocument();
+    // Trois étapes en liste ordonnée (a11y).
+    const steps = screen.getByRole('list', { name: strings.onboarding.stepsLabel });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3);
+    // Admin : bouton « Charger le jeu de démo ».
+    expect(screen.getByRole('button', { name: strings.onboarding.seedDemo })).toBeInTheDocument();
+    // L'écran d'accueil normal ne s'affiche pas.
+    expect(screen.queryByText(t.welcomeTitle)).not.toBeInTheDocument();
+  });
+
+  it('onboarding (membre) : pas de jeu de démo, message « demandez à l’administrateur »', async () => {
+    useAuthStore.setState({ user: memberUser, status: 'authenticated' });
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 0 });
+    renderPage();
+
+    expect(await screen.findByText(strings.onboarding.title)).toBeInTheDocument();
+    expect(screen.getByText(strings.onboarding.askAdmin)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: strings.onboarding.seedDemo }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('onboarding : l’étape ② se coche quand l’ingestion est terminée et documents>0', async () => {
+    // Ingestion active + un document : l'étape ② est « en cours ».
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(api.listIngestJobs).mockResolvedValue([jobRunning]);
+    renderPage();
+
+    expect(await screen.findByText(strings.onboarding.step2Active(1))).toBeInTheDocument();
+  });
+
+  it('onboarding : « passer » masque définitivement (localStorage) et montre l’accueil', async () => {
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 0 });
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: strings.onboarding.skip }));
+
+    // Persistance + bascule vers l'écran d'accueil normal.
+    expect(localStorage.getItem(ONBOARDING_DISMISSED_KEY)).toBe('1');
+    expect(await screen.findByText(t.welcomeTitle)).toBeInTheDocument();
+  });
+
+  it('onboarding : l’étape ③ reste en attente tant que le corpus est vide', async () => {
+    vi.mocked(api.listDocuments).mockResolvedValue({ items: [], total: 0 });
+    renderPage();
+
+    await screen.findByText(strings.onboarding.title);
+    // Corpus vide : l'étape ③ est en attente (bouton absent, texte d'attente présent).
+    expect(
+      screen.queryByRole('button', { name: strings.onboarding.step3Cta }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(strings.onboarding.step3Waiting)).toBeInTheDocument();
+  });
+
+  it('onboarding : une fois le corpus prêt, « poser une question de démo » pré-remplit le composer', async () => {
+    // Premier rendu : corpus vide → onboarding latché. La file d'ingestion vide déclenche
+    // un refetch du compteur qui renvoie ensuite un corpus prêt (total>0), cochant l'étape ③.
+    vi.mocked(api.listDocuments)
+      .mockResolvedValueOnce({ items: [], total: 0 })
+      .mockResolvedValue({ items: [], total: 4 });
+    const user = userEvent.setup();
+    renderPage();
+
+    const cta = await screen.findByRole('button', { name: strings.onboarding.step3Cta });
+    await user.click(cta);
+
+    // Le composer est pré-rempli avec la question de démo.
+    const textarea = screen.getByLabelText(t.inputLabel) as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.value).toBe(strings.onboarding.demoQuestion));
   });
 });

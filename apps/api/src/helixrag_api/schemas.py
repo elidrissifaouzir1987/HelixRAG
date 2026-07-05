@@ -526,3 +526,90 @@ class GraphExtractIn(BaseModel):
 
 class GraphExtractOut(BaseModel):
     jobs: list[IngestJobOut]
+
+
+# ── Administration & quotas (006) ────────────────────────────────────────────
+
+
+class VolumesOut(BaseModel):
+    documents: int
+    chunks: int
+    entities: int
+    conversations: int
+    users: int
+
+
+class CostByProviderOut(BaseModel):
+    provider: str
+    month_usd: float
+
+
+class CostByModelOut(BaseModel):
+    model_id: str
+    month_usd: float
+    messages: int
+
+
+class CostsOut(BaseModel):
+    month_usd: float
+    total_usd: float
+    by_provider: list[CostByProviderOut]
+    by_model: list[CostByModelOut]
+
+
+class TopDocumentOut(BaseModel):
+    id: str
+    title: str
+    citations: int
+
+
+class RecentQuestionOut(BaseModel):
+    content: str
+    created_at: datetime
+    model_id: str | None
+
+
+class QualityOut(BaseModel):
+    no_source_rate_30d: float
+    top_documents: list[TopDocumentOut]
+    recent_questions: list[RecentQuestionOut]
+
+
+class HealthStatsOut(BaseModel):
+    api: bool
+    ml: bool
+    ollama: bool
+    pending_jobs: int
+    sources_in_error: int
+
+
+class UserConsumptionOut(BaseModel):
+    id: str
+    email: str
+    month_cost_usd: float
+    quota_usd: float | None
+
+
+class AdminStatsOut(BaseModel):
+    volumes: VolumesOut
+    costs: CostsOut
+    quality: QualityOut
+    health: HealthStatsOut
+    users: list[UserConsumptionOut]
+
+
+class QuotaOut(BaseModel):
+    default_monthly_usd: float | None
+
+
+class QuotaPutIn(BaseModel):
+    default_monthly_usd: float | None = Field(default=None, ge=0.0)
+
+
+class UserQuotaPutIn(BaseModel):
+    # null = hérite du quota global.
+    monthly_usd: float | None = Field(default=None, ge=0.0)
+
+
+class DemoSeedOut(BaseModel):
+    jobs: list[IngestJobOut]

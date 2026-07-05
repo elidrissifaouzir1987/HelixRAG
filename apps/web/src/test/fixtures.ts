@@ -1,4 +1,5 @@
 import type {
+  AdminStatsOut,
   ChunkOut,
   CitationOut,
   CollectionOut,
@@ -596,6 +597,73 @@ export const relatedDocuments: RelatedOut = {
       ],
     },
   ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 006-admin-packaging — tableau de bord admin                         */
+/* ------------------------------------------------------------------ */
+
+/** Stats admin complètes : volumes, coûts (par modèle/fournisseur), qualité, santé, users. */
+export const adminStats: AdminStatsOut = {
+  volumes: {
+    documents: 128,
+    chunks: 3540,
+    entities: 412,
+    conversations: 57,
+    users: 6,
+  },
+  costs: {
+    month_usd: 12.4,
+    total_usd: 87.9,
+    by_provider: [
+      { provider: 'anthropic', month_usd: 9.1 },
+      { provider: 'openai', month_usd: 3.3 },
+    ],
+    by_model: [
+      { model_id: 'anthropic/claude', month_usd: 9.1, messages: 210 },
+      { model_id: 'openai/gpt', month_usd: 3.3, messages: 88 },
+      { model_id: 'ollama/llama3.1', month_usd: 0, messages: 540 },
+    ],
+  },
+  quality: {
+    no_source_rate_30d: 0.12,
+    top_documents: [
+      { id: 'd-1', title: 'Rapport annuel 2025', citations: 42 },
+      { id: 'd-2', title: 'Notes de réunion', citations: 17 },
+    ],
+    recent_questions: [
+      {
+        content: 'Quels sont les résultats du dernier trimestre ?',
+        created_at: '2026-07-05T09:30:00Z',
+        model_id: 'anthropic/claude',
+      },
+      {
+        content: 'Résume la feuille de route produit.',
+        created_at: '2026-07-04T14:10:00Z',
+        model_id: 'ollama/llama3.1',
+      },
+    ],
+  },
+  health: {
+    api: true,
+    ml: true,
+    ollama: false,
+    pending_jobs: 2,
+    sources_in_error: 1,
+  },
+  users: [
+    { id: 'u-admin', email: 'admin@omniscia.test', month_cost_usd: 7.5, quota_usd: null },
+    { id: 'u-member', email: 'membre@omniscia.test', month_cost_usd: 4.9, quota_usd: 20 },
+  ],
+};
+
+/** Stats admin « corpus vide / rien consommé » pour les états vides. */
+export const adminStatsEmpty: AdminStatsOut = {
+  volumes: { documents: 0, chunks: 0, entities: 0, conversations: 0, users: 1 },
+  costs: { month_usd: 0, total_usd: 0, by_provider: [], by_model: [] },
+  quality: { no_source_rate_30d: 0, top_documents: [], recent_questions: [] },
+  health: { api: true, ml: false, ollama: false, pending_jobs: 0, sources_in_error: 0 },
+  users: [{ id: 'u-admin', email: 'admin@omniscia.test', month_cost_usd: 0, quota_usd: null }],
 };
 
 /** Contradictions détectées : une paire de passages opposés. */
