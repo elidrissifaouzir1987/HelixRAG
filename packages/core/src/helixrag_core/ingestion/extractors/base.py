@@ -37,11 +37,10 @@ _CODE_EXTS = {
     ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".cs",
 }
 
-# `is_supported` sert le garde-fou 415 de l'upload : il reste borné aux formats
-# validés end-to-end (US1). Les extracteurs image/audio/vidéo/code sont, eux, câblés
-# dans `get_extractor` (invocables par le pipeline et les connecteurs US3) ; leur
-# ouverture à l'upload direct relève de la vérification live T024/route (hors périmètre).
-_SUPPORTED_EXTS = _OFFICE_EXTS | _TEXT_EXTS
+# `is_supported` sert le garde-fou 415 de l'upload (FR-001 : toutes les familles).
+_SUPPORTED_EXTS = (
+    _OFFICE_EXTS | _TEXT_EXTS | _IMAGE_EXTS | _AUDIO_EXTS | _VIDEO_EXTS | _CODE_EXTS
+)
 
 
 def _ext(filename: str) -> str:

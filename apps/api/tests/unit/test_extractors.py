@@ -40,12 +40,12 @@ def test_doc_type_for_known_extensions() -> None:
     assert doc_type_for("a.py") == DocType.CODE
 
 
-def test_is_supported_only_us1_formats() -> None:
-    assert is_supported("x.md") and is_supported("x.pdf") and is_supported("x.xlsx")
-    # US2/US3 : reconnus par doc_type mais pas encore ingérables → 415 à l'upload.
-    assert not is_supported("x.png")
-    assert not is_supported("x.mp3")
+def test_is_supported_covers_all_families() -> None:
+    # FR-001 : toutes les familles de formats sont acceptées à l'upload.
+    for name in ("x.md", "x.pdf", "x.xlsx", "x.png", "x.mp3", "x.mp4", "x.py"):
+        assert is_supported(name), name
     assert not is_supported("x.unknown")
+    assert not is_supported("x.zip")
 
 
 def test_get_extractor_rejects_unsupported() -> None:
