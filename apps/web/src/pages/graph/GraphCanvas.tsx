@@ -90,12 +90,35 @@ export default function GraphCanvas({
     }
   }, [focusNodeId, graphData]);
 
+  // Seuil « hub » : ~10 % des nœuds les plus connectés portent leur étiquette
+  // dès le zoom moyen (les autres au zoom fort ou à la sélection).
+  const hasZoomedRef = useRef(false);
+
+  // Écartement : répulsion plus forte et liens plus longs que les défauts —
+  // indispensable à 300+ nœuds pour sortir du « hairball ».
+  useEffect(() => {
+    const fg = graphRef.current;
+    if (!fg) return;
+    fg.d3Force('charge')?.strength(-120);
+    fg.d3Force('link')?.distance(50);
+    hasZoomedRef.current = false;
+    fg.d3ReheatSimulation?.();
+  }, [graphData]);
+
+  const labelDegreeThreshold = useMemo(() => {
+    const degrees = graphData.nodes.map((n) => n.degree).sort((a, b) => b - a);
+    if (degrees.length === 0) return Infinity;
+    return degrees[Math.min(Math.floor(degrees.length * 0.1), degrees.length - 1)] || Infinity;
+  }, [graphData.nodes]);
+
   return (
     <div ref={containerRef} className="relative h-full w-full">
       {size.width > 0 && (
         <ForceGraph2D<GraphNode, GraphEdge>
           ref={graphRef}
           graphData={graphData}
+          onEngineStop={() => hasZoomedRef.current || (hasZoomedRef.current = true, graphRef.current?.zoomToFit(400, 40))}
+          d3VelocityDecay={0.3}
           width={size.width}
           height={size.height}
           backgroundColor="transparent"
@@ -133,14 +156,25 @@ export default function GraphCanvas({
               if (isSelected) ctx.stroke();
             }
 
-            // Libellé sous le nœud, seulement quand suffisamment zoomé (lisibilité).
-            if (globalScale >= 1.3) {
-              const fontSize = Math.max(9, 11 / globalScale);
-              ctx.font = `${fontSize}px var(--font-ui, sans-serif)`;
+            // Étiquettes : le hairball vient de « tout étiqueter » — on n'affiche
+            // que la sélection, les hubs (au zoom moyen) puis tout au zoom fort.
+            const isHub = n.degree >= labelDegreeThreshold;
+            const showLabel =
+              isSelected || globalScale >= 3 || (isHub && globalScale >= 1.1);
+            if (showLabel) {
+              const fontSize = Math.max(2.5, 11 / globalScale);
+              const text = n.label.length > 34 ? `${n.label.slice(0, 33)}…` : n.label;
+              ctx.font = `${isSelected ? '600 ' : ''}${fontSize}px Inter, sans-serif`;
+              const width = ctx.measureText(text).width;
+              // Cartouche translucide : le texte reste lisible sur les arêtes.
+              ctx.fillStyle = palette.labelHalo;
+              ctx.fillRect(
+                x - width / 2 - 1.5, y + radius + 1, width + 3, fontSize + 2,
+              );
               ctx.fillStyle = palette.label;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'top';
-              ctx.fillText(n.label, x, y + radius + 1.5);
+              ctx.fillText(text, x, y + radius + 2);
             }
             ctx.restore();
           }}

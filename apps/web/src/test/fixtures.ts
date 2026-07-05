@@ -504,8 +504,8 @@ export const connectors: ConnectorOut[] = [
 /** Graphe démo : deux entités (une personne très connectée, un projet) + un document. */
 export const graphData: GraphOut = {
   nodes: [
-    { id: 'e-alice', kind: 'entity', label: 'Alice Martin', entity_kind: 'personne', degree: 5 },
-    { id: 'e-omniscia', kind: 'entity', label: 'Omniscia', entity_kind: 'projet', degree: 3 },
+    { id: 'e-alice', kind: 'entity', label: 'Alice Martin', entity_kind: 'person', degree: 5 },
+    { id: 'e-omniscia', kind: 'entity', label: 'Omniscia', entity_kind: 'project', degree: 3 },
     { id: 'd-1', kind: 'document', label: 'Rapport annuel 2025', doc_type: 'pdf', degree: 2 },
   ],
   edges: [
@@ -536,7 +536,7 @@ export const entityDetail: EntityDetailOut = {
   entity: {
     id: 'e-alice',
     name: 'Alice Martin',
-    kind: 'personne',
+    kind: 'person',
     aliases: ['A. Martin', 'Alice M.'],
     degree: 5,
   },

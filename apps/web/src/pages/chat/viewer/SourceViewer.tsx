@@ -5,6 +5,7 @@ import { ExternalLinkIcon, XIcon } from '../../../components/icons';
 import { strings } from '../../../lib/strings';
 import type { CitationOut } from '../../../lib/types';
 import { PdfViewer } from './PdfViewer';
+import { ChunksTextViewer } from './ChunksTextViewer';
 import { TextAnchorViewer } from './TextAnchorViewer';
 import { TranscriptViewer } from './TranscriptViewer';
 
@@ -18,7 +19,12 @@ function ViewerBody({ citation }: { citation: CitationOut }) {
     case 'audio':
     case 'video':
       return <TranscriptViewer citation={citation} />;
-    // text / code / markdown / office (vue texte ancrée en 003) / image → ancrage texte.
+    case 'office':
+    case 'image':
+      // Fichier brut binaire (docx/pptx/xlsx = zip, image) : on montre la vue texte
+      // ancrée issue de l'ingestion (passages), jamais le blob.
+      return <ChunksTextViewer citation={citation} />;
+    // text / code / markdown → texte brut du fichier avec ancrage.
     default:
       return <TextAnchorViewer citation={citation} />;
   }

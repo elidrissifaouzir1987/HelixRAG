@@ -10,23 +10,24 @@ import type { EntityKind, GraphNode, GraphRelation } from '../../lib/types';
  */
 
 /** Variable CSS de la teinte d'un type d'entité. */
+// Les valeurs de kind viennent de l'API (anglais) ; les tokens gardent leurs noms FR.
 const entityVar: Record<EntityKind, string> = {
-  personne: '--graph-personne',
-  organisation: '--graph-organisation',
-  projet: '--graph-projet',
-  technologie: '--graph-technologie',
-  evenement: '--graph-evenement',
-  autre: '--graph-autre',
+  person: '--graph-personne',
+  org: '--graph-organisation',
+  project: '--graph-projet',
+  tech: '--graph-technologie',
+  event: '--graph-evenement',
+  other: '--graph-autre',
 };
 
 /** Ordre stable des types (légende, filtres). */
 export const ENTITY_KINDS: EntityKind[] = [
-  'personne',
-  'organisation',
-  'projet',
-  'technologie',
-  'evenement',
-  'autre',
+  'person',
+  'org',
+  'project',
+  'tech',
+  'event',
+  'other',
 ];
 
 /** Relations mises en avant dans la légende. */
@@ -45,6 +46,8 @@ export interface GraphPalette {
   edge: string;
   edgeContradiction: string;
   label: string;
+  /** Cartouche translucide derrière les étiquettes (lisibilité sur les arêtes). */
+  labelHalo: string;
 }
 
 /** Lit une variable CSS calculée, avec repli si l'environnement (jsdom) ne la fournit pas. */
@@ -67,12 +70,12 @@ export function resolveGraphPalette(): GraphPalette {
 
   const entity = {} as Record<EntityKind, string>;
   const entityFallback: Record<EntityKind, string> = {
-    personne: '#d9744f',
-    organisation: '#5a7fd0',
-    projet: '#6a58c9',
-    technologie: '#3fae9c',
-    evenement: '#c79a3f',
-    autre: '#8a8a96',
+    person: '#d9744f',
+    org: '#5a7fd0',
+    project: '#6a58c9',
+    tech: '#3fae9c',
+    event: '#c79a3f',
+    other: '#8a8a96',
   };
   for (const kind of ENTITY_KINDS) {
     entity[kind] = cssVar(styles, entityVar[kind], entityFallback[kind]);
@@ -82,6 +85,7 @@ export function resolveGraphPalette(): GraphPalette {
     entity,
     document: cssVar(styles, '--graph-document', '#6a6a76'),
     edge: cssVar(styles, '--graph-edge', '#cccccc'),
+    labelHalo: cssVar(styles, '--graph-label-halo', 'rgba(127,127,127,0.06)'),
     edgeContradiction: cssVar(styles, '--graph-edge-contredit', '#d0503a'),
     label: cssVar(styles, '--text-primary', '#222222'),
   };
@@ -90,7 +94,7 @@ export function resolveGraphPalette(): GraphPalette {
 /** Couleur d'un nœud selon son type (entité) ou sa nature (document). */
 export function nodeColor(node: GraphNode, palette: GraphPalette): string {
   if (node.kind === 'document') return palette.document;
-  return palette.entity[node.entity_kind ?? 'autre'] ?? palette.entity.autre;
+  return palette.entity[node.entity_kind ?? 'other'] ?? palette.entity.other;
 }
 
 /** Couleur d'une arête : rouge pour « contredit », discrète sinon. */

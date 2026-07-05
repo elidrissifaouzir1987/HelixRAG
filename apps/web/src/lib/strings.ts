@@ -564,6 +564,7 @@ export const strings = {
     loadError: 'Impossible d’afficher ce document.',
     openInLibrary: 'Ouvrir dans la bibliothèque',
     citedPassage: 'Passage cité',
+    pageShort: (page: number) => `p. ${page}`,
     versionLabel: (n: number) => `Version ${n}`,
     // PDF
     pdfPageLabel: (page: number) => `Page ${page}`,
@@ -679,12 +680,12 @@ export const strings = {
 
     // Types d'entité (couleur + libellé)
     entityKinds: {
-      personne: 'Personne',
-      organisation: 'Organisation',
-      projet: 'Projet',
-      technologie: 'Technologie',
-      evenement: 'Événement',
-      autre: 'Autre',
+      person: 'Personne',
+      org: 'Organisation',
+      project: 'Projet',
+      tech: 'Technologie',
+      event: 'Événement',
+      other: 'Autre',
     } as Record<string, string>,
 
     // Relations (légende des arêtes)

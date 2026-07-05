@@ -507,12 +507,12 @@ export interface ChatStreamHandlers {
  * `autre` sert de repli, notamment pour l'extraction heuristique locale.
  */
 export type EntityKind =
-  | 'personne'
-  | 'organisation'
-  | 'projet'
-  | 'technologie'
-  | 'evenement'
-  | 'autre';
+  | 'person'
+  | 'org'
+  | 'project'
+  | 'tech'
+  | 'event'
+  | 'other';
 
 /** Relations typées des arêtes du graphe (FR-001). */
 export type GraphRelation =

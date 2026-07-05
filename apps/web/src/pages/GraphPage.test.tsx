@@ -101,10 +101,10 @@ describe('GraphPage (004-graphe)', () => {
     await screen.findByTestId('graph-canvas');
 
     // Type d'entité
-    await user.selectOptions(screen.getByLabelText(strings.graph.filterKind), 'personne');
+    await user.selectOptions(screen.getByLabelText(strings.graph.filterKind), 'person');
     await waitFor(() =>
       expect(api.getGraph).toHaveBeenCalledWith(
-        expect.objectContaining({ entity_kind: 'personne' }),
+        expect.objectContaining({ entity_kind: 'person' }),
       ),
     );
 

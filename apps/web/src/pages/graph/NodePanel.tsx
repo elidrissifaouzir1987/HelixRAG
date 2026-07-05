@@ -249,7 +249,7 @@ export function NodePanel({ node, onClose, onFocusNode }: NodePanelProps) {
       <header className="flex items-start gap-2 border-b border-border px-4 py-3">
         {isEntity ? (
           <Badge tone="accent" className="mt-0.5 shrink-0">
-            {t.entityKinds[node.entity_kind ?? 'autre'] ?? node.entity_kind}
+            {t.entityKinds[node.entity_kind ?? 'other'] ?? node.entity_kind}
           </Badge>
         ) : (
           node.doc_type && <DocTypeIcon docType={node.doc_type} />
