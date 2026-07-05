@@ -9,7 +9,7 @@ Conventions habituelles. Tout est filtré par les collections de l'utilisateur (
 | GET | `/graph/entities/{id}/timeline` | `{items: [{date, date_source: "source"\|"ingestion", document: {...}, passages: [{chunk_id, snippet, ...}]}]}` ordonné |
 | GET | `/graph/entities/{id}/map?depth=2` | même forme que /graph (sous-graphe centré) |
 | GET | `/documents/{id}/related` | `{items: [{document: {...}, strength, reasons: [{type: "shared_entities"\|"version"\|"co_mention", detail}]}]}` |
-| POST | `/documents/{id}/contradictions` | 202 si jugement en cours (job) ou `{pairs: [{a: PassageRef, b: PassageRef, justification}], judged_candidates, model_id}` ; 409 `llm_required` sans modèle |
+| POST | `/documents/{id}/contradictions` | **Synchrone** (corpus labo ; candidats bornés par la fenêtre de similarité, verdicts mémorisés → 2e appel quasi instantané) : `{pairs: [{a, b, justification}], judged_candidates, model_id}` ; 409 `llm_required` sans modèle. Rôle : tout utilisateur ayant la visibilité du document (member) — le jugement tourne sur le modèle d'enrichissement configuré |
 | POST | `/graph/extract` | corps `{collection_id?}` (admin) → 202 `{jobs}` ; idempotent ; 409 si extraction déjà en cours sur le même périmètre |
 
 ## Chat — mode recherche approfondie

@@ -153,6 +153,8 @@ relancer → seuls les documents non traités sont repris (idempotent).
 - Document supprimé/retiré → ses passages disparaissent du graphe et des corrélations.
 - Deux extractions simultanées sur la même collection → la seconde est refusée
   (comme les syncs).
+- Recherche approfondie et duel sont mutuellement exclusifs (409) — un seul mode
+  spécial par message.
 
 ## Requirements *(mandatory)*
 
@@ -180,8 +182,12 @@ relancer → seuls les documents non traités sont repris (idempotent).
   (contradictoire ou non + justification courte) ; résultat matérialisé (arête
   « contredit » ou verdict négatif mémorisé) ; sans modèle → fonction indisponible
   avec message clair.
-- **FR-008**: Les quatre corrélations DOIVENT être exposées par l'API ET utilisables
-  comme outils par le mode recherche approfondie.
+- **FR-008**: Les corrélations DOIVENT être exposées par l'API ; les trois
+  corrélations **locales** (chronologie, carte, liés) sont en plus utilisables comme
+  outils du mode recherche approfondie. *(Amendé post-analyse I1 : `contradictions`
+  exige un jugement LLM par paire et matérialise des arêtes — effets de bord et coût
+  incompatibles avec une boucle d'outils automatique en v1 ; déclenchement explicite
+  par l'utilisateur uniquement.)*
 - **FR-009**: Mode recherche approfondie (par conversation, activable par message) :
   plan d'étapes visible et progressif dans le fil, étapes = recherches et corrélations
   plafonnées (nombre configurable), synthèse finale citée (règles 003) + bibliographie
@@ -242,7 +248,7 @@ table majeure.)*
 - Le jugement de contradiction utilise le modèle de la conversation ou, hors chat, le
   modèle d'enrichissement configuré ; c'est la seule corrélation qui EXIGE un modèle.
 - Le mode approfondi reste dans le corpus interne (la bascule web = 005) ; ses outils
-  sont exactement les corrélations + la recherche hybride 003.
+  sont les corrélations locales (chronologie, carte, liés) + la recherche hybride 003.
 - Plafonds par défaut : 400 nœuds affichés, 6 étapes de recherche approfondie —
   configurables.
 - L'extraction heuristique locale est volontairement simple (noms propres récurrents,

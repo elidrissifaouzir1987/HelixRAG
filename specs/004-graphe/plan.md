@@ -38,6 +38,7 @@ calculé en SQL (GROUP BY) ; deep search plafonné `deep_search_max_steps=6`.
 | II. Citations | Deep search cite comme 003 + bibliographie ; chaque entrée de corrélation résout vers un passage | ✅ |
 | III. Contenu = donnée | Jugement de contradiction et extraction LLM : blocs de données inertes + sortie JSON validée (réutilise le pattern enricher 002) | ✅ |
 | IV. Interfaces | Requêtes via GraphService (core), CTE/SQL portable SQLite/Postgres ; pas de nouveau store | ✅ |
+| V. IR + connecteurs | N/A — aucun nouvel extracteur/connecteur | ✅ |
 | VI. Permissions | Projection graphe DÉRIVÉE des chunks autorisés (jointure chunk_entities→chunks→versions→locations→sources→collections) — cas entité-partagée testé | ✅ |
 | VII. Qualité | TDD corrélations + permissions ; éval RAG non régressée ; SC live | ✅ |
 
@@ -51,7 +52,7 @@ packages/core/src/helixrag_core/graph/
 ├── extraction.py     # job entities_extract (LLM via enricher OU heuristique locale)
 └── heuristics.py     # noms propres récurrents / bigrammes capitalisés (sans LLM)
 packages/core/src/helixrag_core/chat/deep_search.py   # plan + outils + synthèse (SSE plan_step)
-apps/api/routers/graph.py                              # /graph, /graph/entity/{id}/…, /documents/{id}/related|contradictions, /graph/extract
+apps/api/routers/graph.py                              # /graph, /graph/entities/{id}/…, /documents/{id}/related|contradictions, /graph/extract
 apps/api/alembic/versions/0004_graphe.py
 apps/web/src/pages/GraphPage.tsx (+ graph/…)           # force-graph 2D, filtres, panneau nœud
 apps/web — ChatPage : toggle « Recherche approfondie » + rendu du plan (événements plan_step)
