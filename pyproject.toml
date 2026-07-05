@@ -1,0 +1,51 @@
+[project]
+name = "helixrag"
+version = "0.1.0"
+description = "Omniscia — plateforme RAG multimodale locale (monorepo)"
+requires-python = ">=3.13"
+dependencies = []
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/workers", "packages/core"]
+
+[tool.uv.sources]
+helixrag-core = { workspace = true }
+helixrag-api = { workspace = true }
+helixrag-workers = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "helixrag-api",
+    "helixrag-workers",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+    "aiosqlite>=0.20",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["packages/core/src", "apps/api/src", "apps/workers/src"]
+extend-exclude = ["apps/web", "apps/api/alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = ["packages/core/src", "apps/api/src", "apps/workers/src"]
+packages = ["helixrag_core", "helixrag_api", "helixrag_workers"]
+exclude = ["apps/web", "alembic"]
+
+[[tool.mypy.overrides]]
+module = ["argon2.*", "slowapi.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["apps/api/tests"]
+addopts = "-q"

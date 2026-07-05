@@ -11,9 +11,8 @@
 cd HelixRAG
 uv sync                                  # installe le workspace (core, api, workers)
 copy infra\compose\.env.example .env     # puis renseigner HELIXRAG_ADMIN_* et les secrets
-uv run --package helixrag-api uvicorn helixrag_api.main:app --reload --port 8000
-# SQLite de dev auto si HELIXRAG_DATABASE_URL absent d'un .env complet ? NON — fail-fast :
-# toutes les variables obligatoires doivent être présentes (SC-004).
+uv run --package helixrag-api uvicorn helixrag_api.asgi:app --reload --port 8000
+# Fail-fast : toutes les variables obligatoires doivent être présentes (SC-004).
 
 # Frontend
 cd apps\web

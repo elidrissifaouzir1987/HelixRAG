@@ -1,0 +1,19 @@
+[project]
+name = "helixrag-api"
+version = "0.1.0"
+description = "Omniscia — API HTTP (FastAPI)"
+requires-python = ">=3.13"
+dependencies = [
+    "helixrag-core",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "alembic>=1.14",
+    "asyncpg>=0.30",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/helixrag_api"]

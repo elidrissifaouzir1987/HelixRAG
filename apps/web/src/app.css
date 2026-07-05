@@ -1,0 +1,196 @@
+@import 'tailwindcss';
+@import './design/tokens.css';
+
+/*
+ * Mapping tokens → Tailwind (config CSS-first, R6).
+ * `inline` : les utilitaires référencent directement var(--token) de tokens.css,
+ * donc tout suit le thème actif sans doublon de variables.
+ */
+@theme inline {
+  /* Couleurs */
+  --color-canvas: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-on-danger: var(--on-danger);
+  --color-ring: var(--ring);
+
+  /* Typographie */
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+  --text-xs: var(--text-xs);
+  --text-xs--line-height: 1rem;
+  --text-sm: var(--text-sm);
+  --text-sm--line-height: 1.25rem;
+  --text-base: var(--text-base);
+  --text-base--line-height: 1.375rem;
+  --text-lg: var(--text-lg);
+  --text-lg--line-height: 1.5rem;
+  --text-xl: var(--text-xl);
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: var(--text-2xl);
+  --text-2xl--line-height: 2rem;
+
+  /* Rayons */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  /* Ombres */
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+
+  /* Mouvement */
+  --ease-smooth: var(--ease-smooth);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-ui);
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-code);
+  }
+
+  /* Focus visible : anneau net partout, jamais supprimé sans remplacement */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent) 24%, transparent);
+  }
+
+  /* Scrollbars discrètes */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--text-muted) 35%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--text-muted) 35%, transparent);
+    border-radius: 5px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* Animations d'entrée (Radix data-state) */
+@keyframes omniscia-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes omniscia-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes omniscia-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes omniscia-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.dialog-overlay[data-state='open'] {
+  animation: omniscia-fade-in var(--duration-base) var(--ease-smooth);
+}
+.dialog-content[data-state='open'] {
+  animation: omniscia-pop-in var(--duration-base) var(--ease-smooth);
+}
+.menu-content[data-state='open'] {
+  animation: omniscia-menu-in var(--duration-fast) var(--ease-smooth);
+}
+.toast-root[data-state='open'] {
+  animation: omniscia-toast-in var(--duration-base) var(--ease-smooth);
+}
+
+/* Fond subtil de la page de connexion : deux halos d'accent très dilués */
+.login-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(
+      48rem 32rem at 12% -10%,
+      color-mix(in oklab, var(--accent) 7%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      40rem 28rem at 105% 110%,
+      color-mix(in oklab, var(--accent) 5%, transparent),
+      transparent 60%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

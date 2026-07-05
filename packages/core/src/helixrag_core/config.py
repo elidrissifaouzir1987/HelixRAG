@@ -1,0 +1,76 @@
+"""Configuration fail-fast (constitution : SC-004, principe VII).
+
+Toute variable obligatoire absente ou invalide arrête le démarrage avec un
+message nommant précisément la variable HELIXRAG_* en cause.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import EmailStr, Field, SecretStr, ValidationError, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_PREFIX = "HELIXRAG_"
+
+
+class ConfigError(RuntimeError):
+    """Configuration invalide — le message liste chaque variable fautive."""
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX,
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    env: Literal["dev", "test", "prod"] = "dev"
+
+    database_url: str
+    jwt_secret: SecretStr
+    admin_email: EmailStr
+    admin_password: SecretStr
+
+    access_token_ttl_minutes: int = Field(default=15, ge=1)
+    refresh_token_ttl_days: int = Field(default=7, ge=1)
+    cookie_secure: bool = False
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    redis_url: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _database_url_not_empty(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("ne doit pas être vide")
+        return value
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _jwt_secret_strong(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("doit contenir au moins 32 caractères")
+        return value
+
+    @field_validator("admin_password")
+    @classmethod
+    def _admin_password_strong(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 12:
+            raise ValueError("doit contenir au moins 12 caractères")
+        return value
+
+
+def load_settings(**overrides: Any) -> Settings:
+    """Charge la configuration ; lève ConfigError avec chaque variable en cause."""
+    try:
+        return Settings(**overrides)
+    except ValidationError as exc:
+        lines = []
+        for err in exc.errors():
+            variable = ENV_PREFIX + str(err["loc"][0]).upper() if err["loc"] else "(racine)"
+            lines.append(f"  - {variable}: {err['msg']}")
+        raise ConfigError(
+            "Configuration invalide, démarrage refusé. Variables à corriger :\n"
+            + "\n".join(lines)
+        ) from exc
