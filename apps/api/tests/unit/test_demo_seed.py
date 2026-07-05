@@ -30,6 +30,25 @@ def _text_code_count() -> int:
     )
 
 
+def test_demo_corpus_bounds() -> None:
+    """FR-004 : le corpus généré respecte ses bornes (≥ 12 fichiers / ≥ 5 familles)."""
+    files = generate_demo_files()
+    assert len(files) >= 12
+    families = {
+        "texte": (".md", ".txt"),
+        "code": (".py", ".ts"),
+        "bureautique": (".pdf", ".docx", ".pptx", ".xlsx"),
+        "image": (".png",),
+        "audio": (".wav",),
+    }
+    present = {
+        name
+        for name, exts in families.items()
+        if any(f.filename.endswith(exts) for f in files)
+    }
+    assert len(present) >= 5, present
+
+
 async def test_seed_requires_admin(client: AsyncClient) -> None:
     admin_token = await login_token(client)
     await create_user_api(client, admin_token, email="seedm@test.dev")

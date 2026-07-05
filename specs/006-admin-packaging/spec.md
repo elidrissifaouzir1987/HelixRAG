@@ -4,7 +4,7 @@
 
 **Created**: 2026-07-06
 
-**Status**: Draft
+**Status**: Livrée — T001-T014 faites, SC-001..007 validées (voir rapport-final.md)
 
 **Input**: User description: "Phase 6 (finale) : le tableau de bord d'administration (analytics d'usage, quotas), l'accueil guidé du premier lancement, un jeu de démo prêt à l'emploi, la documentation complète, les manifestes de déploiement de base — et les passes qualité qui closent le produit."
 
@@ -172,8 +172,9 @@ de PROJET (les 6 phases, preuves, restes à faire).
   succès local — testé et démontré live (quota à 0,001 $ + Claude vs Ollama).
 - **SC-003**: Sur base vierge, le parcours guidé mène de zéro à une réponse citée
   en ≤ 5 minutes chrono via le jeu de démo — démontré live.
-- **SC-004**: `python seed/load_demo.py` (ou bouton) charge le jeu de démo sans clé
-  API ; l'éval RAG passe ses seuils dessus.
+- **SC-004**: le bouton d'onboarding / `POST /demo/seed` charge le jeu de démo sans
+  clé API (`seed/generate_demo.py` génère le même corpus sur disque, outil dev) ;
+  l'éval RAG passe ses seuils dessus.
 - **SC-005**: Manifestes k8s valides à sec ; toutes les commandes des guides
   vérifiées exécutables.
 - **SC-006**: Revue de code : zéro défaut « réel confirmé » restant sans correction

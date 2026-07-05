@@ -82,6 +82,10 @@ Administration → tableau de bord.
   taux de réponses « aucune source », top 10 documents cités, 20 dernières questions,
   et **santé des services** (API, ML, modèle local, file d'ingestion, sources en
   erreur). Les chiffres sont **calculés à la demande** sur les tables existantes.
+  > Note : le taux « aucune source » compte les messages dont le texte est
+  > exactement la réponse fixe sans source (`NO_SOURCE_ANSWER` dans
+  > `chat/prompts.py`). Ne reformulez jamais ce texte sans migrer les messages
+  > historiques, sinon l'indicateur se fausse silencieusement.
 - **Quota mensuel de coût par utilisateur** (`users.monthly_cost_quota_usd`, défaut :
   illimité), réglable globalement et par utilisateur. Au dépassement, les requêtes
   vers les modèles **à coût non nul** sont refusées (`402`, message : quota, consommé,
