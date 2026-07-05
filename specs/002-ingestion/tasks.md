@@ -61,8 +61,8 @@
 
 - [x] T035 [P] Compose : services workers + ml-inference (GPU) + volumes modèles ; docs déploiement
 - [x] T036 [P] Audit accessibilité des 3 écrans + états d'erreur élégants
-- [ ] T037 /speckit-analyze + rapport fait/reste-à-faire + verify.ps1 chronométré
-- [ ] T038 Merge FF 002-ingestion → main après verte finale
+- [x] T037 /speckit-analyze + rapport fait/reste-à-faire + verify.ps1 chronométré
+- [x] T038 Merge FF 002-ingestion → main après verte finale
 
 ## Dependencies & Parallel
 

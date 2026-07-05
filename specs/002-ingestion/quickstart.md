@@ -12,8 +12,11 @@ cd apps\ml-inference ; uv sync            # projet uv séparé (torch cu128, ~5 
 ## Démarrage natif
 
 ```powershell
-# Terminal 1 — service ML (GPU)
-cd apps\ml-inference ; uv run uvicorn helixrag_ml.main:app --port 8100
+# Terminal 1 — service ML (GPU). Après le premier téléchargement des modèles,
+# HF_HUB_OFFLINE=1 garantit ZÉRO requête sortante (SC-002, vérifié : 0 connexion).
+cd apps\ml-inference
+$env:HF_HUB_OFFLINE=1 ; $env:TRANSFORMERS_OFFLINE=1
+uv run uvicorn helixrag_ml.main:app --port 8100
 # Terminal 2 — API (la LocalJobQueue exécute l'ingestion dans ce process)
 uv run --package helixrag-api uvicorn helixrag_api.asgi:app --reload --port 8000
 # Terminal 3 — web

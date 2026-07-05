@@ -62,3 +62,10 @@ Chargement paresseux : chaque modèle n'occupe la VRAM qu'après son premier app
 | tout chargé | ~6,5 Go |
 
 L'OCR RapidOCR et docling tournent principalement sur CPU (onnxruntime CPU).
+
+## Mode hors-ligne strict (SC-002)
+
+Une fois les modèles en cache (premier démarrage), lancez le service avec
+`HF_HUB_OFFLINE=1` et `TRANSFORMERS_OFFLINE=1` : huggingface_hub cesse ses
+vérifications d'etag en ligne et l'ingestion ne produit **aucune** connexion
+sortante (démontré : 0 connexion non-loopback pendant un lot de 20 fichiers).

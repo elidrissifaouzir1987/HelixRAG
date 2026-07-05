@@ -7,6 +7,7 @@ chunks paginés, doublons exclus, entités vides pour l'instant (posées en US4)
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Query
 
@@ -47,6 +48,8 @@ async def list_documents(
     session: SessionDep,
     user: CurrentUserDep,
     doc_type: DocType | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
     source_id: uuid.UUID | None = None,
     collection_id: uuid.UUID | None = None,
     status: DocumentStatus | None = None,
@@ -56,7 +59,8 @@ async def list_documents(
 ) -> DocumentListOut:
     rows, total = await ingestion_service.list_documents(
         session, user, doc_type=doc_type, source_id=source_id,
-        collection_id=collection_id, status=status, q=q, limit=limit, offset=offset,
+        collection_id=collection_id, status=status, q=q,
+        created_from=created_from, created_to=created_to, limit=limit, offset=offset,
     )
     return DocumentListOut(items=[_row_to_out(row) for row in rows], total=total)
 

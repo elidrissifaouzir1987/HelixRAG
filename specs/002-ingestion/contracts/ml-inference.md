@@ -12,7 +12,7 @@ Modèles chargés paresseusement au premier appel, gardés en VRAM.
 | POST | `/ocr` | multipart image | `{text, boxes: [{text, bbox}]}` |
 | POST | `/extract/document` | multipart fichier (pdf/docx/pptx/xlsx) | **DocumentIR** JSON (`helixrag_core.ir`) — docling : structure, tableaux, OCR fallback (R10) |
 
-Erreurs : enveloppe R8. `503 model_unavailable` si un modèle requis ne peut pas se
+Erreurs : enveloppe d'erreur des conventions 001 (`{"error":{code,message}}`). `503 model_unavailable` si un modèle requis ne peut pas se
 charger (ex. poids pyannote absents → `transcribe` répond `diarized: false` plutôt que
 503, cf. research R3).
 

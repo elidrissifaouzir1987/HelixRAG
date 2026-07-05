@@ -167,7 +167,10 @@ passage avec et sans enrichissement activé.
   être optionnel : activé si un modèle de langage est configuré, jamais bloquant sinon.
 - **FR-008**: Un contenu strictement identique arrivé par plusieurs sources DOIT
   produire un seul document canonique avec toutes ses localisations ; les
-  quasi-doublons DOIVENT être marqués et écartés des résultats servis.
+  quasi-doublons sont détectés **au niveau du passage** (similarité ≥ seuil dans la
+  même collection) : marqués et écartés des résultats servis, le document reste
+  consultable. *(Amendé post-analyse I1 : le marquage document entier n'apporte rien
+  de plus au retrieval, qui consomme des passages.)*
 - **FR-009**: Une modification à la source DOIT créer une nouvelle version du document
   (historique consultable, seule la dernière servie) ; une suppression à la source DOIT
   retirer le document du service sans effacer l'historique.
@@ -207,8 +210,10 @@ passage avec et sans enrichissement activé.
 
 ### Measurable Outcomes
 
-- **SC-001**: Un lot mixte de 20 fichiers couvrant les 10 familles de formats s'ingère
-  sans intervention ; 100 % des documents sont consultables avec leurs passages ancrés.
+- **SC-001**: Un lot mixte de 20 fichiers couvrant les 7 familles (`pdf`, bureautique,
+  texte, image, audio, vidéo, code) et ≥ 10 formats de fichiers s'ingère sans
+  intervention ; 100 % des documents sont consultables avec leurs passages ancrés.
+  Les fichiers code sont uploadables directement (en plus de l'arrivée par Git).
 - **SC-002**: L'ingestion d'un lot complet aboutit machine hors-ligne (zéro requête
   sortante), démontrable.
 - **SC-003**: Un PDF scanné de 10 pages produit un texte requêtable couvrant chaque page.
@@ -239,3 +244,13 @@ passage avec et sans enrichissement activé.
   sont néanmoins alimentés dès 002 (SC-001) pour être vérifiables.
 - Les fixtures de test sont synthétiques et versionnées ; aucun document personnel réel
   n'entre dans le dépôt (constitution, contraintes transverses).
+- Diarisation (SC-004 « locuteurs ») : suppose les poids pyannote pré-téléchargés une
+  fois (token Hugging Face gratuit, licence à accepter — téléchargement uniquement,
+  compatible SC-002 : l'inférence reste 100 % locale). Sans les poids : transcription
+  horodatée sans locuteurs, signalée, jamais bloquante.
+- Service d'analyse indisponible au-delà des reprises réseau du client : le document
+  passe en échec **relançable** (FR-002) — la file n'attend pas indéfiniment.
+- « Volumétrie » de la console des connecteurs = nombre de fichiers (découverts,
+  ingérés, inchangés, retirés, échecs) par synchronisation.
+- Premier clone d'un dépôt Git énorme : atténué par le clone superficiel ; la reprise
+  fine d'un clone interrompu n'est pas gérée en 002 (relance = re-clone).

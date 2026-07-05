@@ -487,6 +487,18 @@ wheels = [
 ]
 
 [[package]]
+name = "croniter"
+version = "6.2.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dateutil" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/03/35/96ad0a71eb0b27ab4476a7ed23facd0713d82da9c911edc8af7f34a62d6a/croniter-6.2.3.tar.gz", hash = "sha256:fb129986ef7e2c44e3f4c9f503da83ad914d2afa48f40a43ee3dca4b5c41d476", size = 166174, upload-time = "2026-07-02T14:34:22.166Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5c/dd/6466498a8b69754cffbd7237ce4c66446ca5ffcf53fb397d437666f056d2/croniter-6.2.3-py3-none-any.whl", hash = "sha256:137a97001b4d52fb71c10b750e303db79e6e42d40fff8ff77126102176c9f786", size = 46446, upload-time = "2026-07-02T14:34:20.889Z" },
+]
+
+[[package]]
 name = "cryptography"
 version = "49.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1258,6 +1270,7 @@ version = "0.1.0"
 source = { editable = "../../packages/core" }
 dependencies = [
     { name = "argon2-cffi" },
+    { name = "croniter" },
     { name = "cryptography" },
     { name = "gitpython" },
     { name = "google-api-python-client" },
@@ -1265,6 +1278,7 @@ dependencies = [
     { name = "httpx" },
     { name = "lingua-language-detector" },
     { name = "pgvector" },
+    { name = "pillow" },
     { name = "pydantic", extra = ["email"] },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
@@ -1278,6 +1292,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "argon2-cffi", specifier = ">=23.1" },
+    { name = "croniter", specifier = ">=3.0" },
     { name = "cryptography", specifier = ">=43" },
     { name = "gitpython", specifier = ">=3.1" },
     { name = "google-api-python-client", specifier = ">=2.150" },
@@ -1285,6 +1300,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "lingua-language-detector", specifier = ">=2.0" },
     { name = "pgvector", specifier = ">=0.3" },
+    { name = "pillow", specifier = ">=11.0" },
     { name = "pydantic", extras = ["email"], specifier = ">=2.9" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "pyjwt", specifier = ">=2.10" },

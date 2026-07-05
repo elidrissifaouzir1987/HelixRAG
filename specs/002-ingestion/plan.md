@@ -47,7 +47,7 @@ référence (workers ARQ + Redis + ml-inference GPU)
 (FR-005) ; file persistée survivant au redémarrage (SC-009) ; contenu = donnée inerte
 (FR-014)
 
-**Scale/Scope**: < 50 k documents / ~2 M chunks ; 3 écrans ; ~15 endpoints + 4 internes ML
+**Scale/Scope**: < 50 k documents / ~2 M chunks ; 3 écrans ; ~15 endpoints + 6 internes ML
 
 ## Constitution Check
 
@@ -97,7 +97,7 @@ packages/core/src/helixrag_core/
 │   ├── dedup.py                 # hash canonique + near-dup cosinus
 │   ├── enricher.py              # enrichissement LLM optionnel (FR-007/FR-014)
 │   ├── indexer.py               # persistance transactionnelle
-│   └── extractors/              # base.py (registre mime), office.py (docling),
+│   └── extractors/              # base.py (registre mime), office.py (adaptateur ml-inference, R10),
 │       │                        #   text.py, image.py, audio.py, video.py, code.py
 └── connectors/
     ├── base.py                  # protocole Connector + registre entry points
@@ -106,7 +106,7 @@ packages/core/src/helixrag_core/
 apps/workers/src/helixrag_workers/{main.py, tasks.py}   # hôte ARQ (mode compose)
 apps/ml-inference/                                      # projet uv SÉPARÉ
 ├── pyproject.toml               # torch cu128, faster-whisper, sentence-transformers…
-└── src/helixrag_ml/main.py     # FastAPI : /health /embed/text /embed/image /transcribe
+└── src/helixrag_ml/main.py     # FastAPI : health, embed text/image, transcribe, ocr, extract/document
 apps/api/src/helixrag_api/routers/{uploads,documents,sources,ingest_jobs}.py
 apps/api/alembic/versions/0002_ingestion.py
 apps/web/src/pages/{LibraryPage,DocumentDetailPage,ConnectorsPage}.tsx

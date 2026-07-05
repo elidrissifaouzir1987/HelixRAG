@@ -24,7 +24,7 @@ La page Connecteurs/File **polle** ce endpoint (2 s) tant qu'il existe des jobs 
 
 | Méthode | Route | Réponse |
 |---|---|---|
-| GET | `/documents?doc_type=&source_id=&collection_id=&status=&q=&limit=&offset=` | `{items: DocumentOut[], total}` — `q` filtre sur le titre |
+| GET | `/documents?doc_type=&source_id=&collection_id=&status=&q=&created_from=&created_to=&limit=&offset=` | `{items: DocumentOut[], total}` — `q` filtre sur le titre ; `created_from`/`created_to` = bornes ISO 8601 (FR-012) |
 | GET | `/documents/{id}` | `DocumentDetailOut` |
 | GET | `/documents/{id}/chunks?version_no=&limit=&offset=` | `{items: ChunkOut[], total}` |
 

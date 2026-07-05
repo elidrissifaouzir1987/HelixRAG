@@ -73,6 +73,7 @@ collections (via `sources.collection_id`).
 | image_embedding | EmbeddingVector(768)? | SigLIP, chunks image seulement (espace distinct, recherche visuelle 003+) |
 | tsv | SearchText | tsvector Postgres (trigger 0002) ; TEXT sur SQLite |
 | summary | str? | enrichissement optionnel |
+| (thèmes) | — | les thèmes de l'enrichissement sont matérialisés comme `entities` de kind `other` liées au chunk (pas de colonne dédiée en 002) |
 | hypothetical_questions | JSON? | idem |
 | duplicate_of | UUID? FK chunks | near-dup ≥ 0,97 → exclu du service (FR-008) |
 

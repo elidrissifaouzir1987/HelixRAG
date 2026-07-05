@@ -64,6 +64,8 @@ async def list_documents(
     collection_id: uuid.UUID | None = None,
     status: DocumentStatus | None = None,
     q: str | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[DocumentRow], int]:
@@ -95,13 +97,14 @@ async def list_documents(
     base = _apply_visibility(base, user)
     base = _apply_document_filters(
         base, doc_type=doc_type, source_id=source_id, collection_id=collection_id,
-        status=status, q=q,
+        status=status, q=q, created_from=created_from, created_to=created_to,
     )
     base = base.group_by(Document.id, Collection.id, Collection.name)
 
     total = await _count_distinct_documents(
         session, user, doc_type=doc_type, source_id=source_id,
         collection_id=collection_id, status=status, q=q,
+        created_from=created_from, created_to=created_to,
     )
 
     rows = await session.execute(
@@ -135,6 +138,8 @@ def _apply_document_filters(
     collection_id: uuid.UUID | None,
     status: DocumentStatus | None,
     q: str | None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
 ) -> Select[Any]:
     if doc_type is not None:
         query = query.where(Document.doc_type == doc_type)
@@ -146,6 +151,10 @@ def _apply_document_filters(
         query = query.where(Document.status == status)
     if q:
         query = query.where(Document.title.ilike(f"%{q}%"))
+    if created_from is not None:
+        query = query.where(Document.created_at >= created_from)
+    if created_to is not None:
+        query = query.where(Document.created_at <= created_to)
     return query
 
 
@@ -158,12 +167,15 @@ async def _count_distinct_documents(
     collection_id: uuid.UUID | None,
     status: DocumentStatus | None,
     q: str | None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
 ) -> int:
     count_query = _document_collection_join(select(Document.id))
     count_query = _apply_visibility(count_query, user)
     count_query = _apply_document_filters(
         count_query, doc_type=doc_type, source_id=source_id,
         collection_id=collection_id, status=status, q=q,
+        created_from=created_from, created_to=created_to,
     )
     subq = count_query.distinct().subquery()
     total = await session.scalar(select(func.count()).select_from(subq))
