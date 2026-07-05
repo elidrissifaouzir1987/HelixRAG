@@ -34,7 +34,9 @@ from helixrag_core.models.entity import ChunkEntity, Entity, EntityKind, GraphEd
 logger = get_logger(__name__)
 
 # Seuil de contenu : en deçà, l'enrichissement n'apporte rien (FR-007 : optionnel).
-_MIN_CHARS = 200
+# 80 (et non 200) : les chunks courts portent souvent LES entités clés
+# (notes brèves, tableaux, transcripts) — constaté live en 004.
+_MIN_CHARS = 80
 # Kinds de chunks textuels enrichissables.
 _ENRICHABLE_KINDS = {ChunkKind.TEXT, ChunkKind.TABLE}
 # Lot d'appels LLM (séquentiel : les modèles locaux ne parallélisent pas bien).

@@ -237,7 +237,7 @@ async def post_extract(
     _admin: AdminDep,
 ) -> GraphExtractOut:
     jobs = await extraction.create_extract_jobs(
-        session, collection_id=body.collection_id
+        session, collection_id=body.collection_id, force=body.force
     )
     await session.flush()
     await session.commit()

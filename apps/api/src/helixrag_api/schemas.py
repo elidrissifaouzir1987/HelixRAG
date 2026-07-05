@@ -479,6 +479,9 @@ class ContradictionsOut(BaseModel):
 
 class GraphExtractIn(BaseModel):
     collection_id: uuid.UUID | None = None
+    # Ré-extraction : ignore le marqueur entities_enriched (après changement de
+    # modèle ou correction du pipeline).
+    force: bool = False
 
 
 class GraphExtractOut(BaseModel):

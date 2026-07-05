@@ -83,7 +83,7 @@ async def _any_source_of_collection(
 
 
 async def create_extract_jobs(
-    session: AsyncSession, *, collection_id: uuid.UUID | None
+    session: AsyncSession, *, collection_id: uuid.UUID | None, force: bool = False
 ) -> list[IngestJob]:
     """Crée un job `entities_extract` par collection ciblée (verrou par périmètre).
 
@@ -105,7 +105,9 @@ async def create_extract_jobs(
             source_id=source_id,
             collection_id=cid,
             filename=_JOB_FILENAME,
-            blob_key=None,
+            # Sentinel : blob_key inutilisé pour ce type de job — "force" y encode la
+            # demande de ré-extraction (ignorer le marqueur entities_enriched).
+            blob_key="force" if force else None,
             status=JobStatus.PENDING,
         )
         session.add(job)
@@ -115,7 +117,7 @@ async def create_extract_jobs(
 
 
 async def _documents_needing_extraction(
-    session: AsyncSession, collection_id: uuid.UUID
+    session: AsyncSession, collection_id: uuid.UUID, *, force: bool = False
 ) -> list[tuple[uuid.UUID, uuid.UUID]]:
     """(document_id, current_version_id) des documents actifs de la collection dont
     la version courante n'est pas encore marquée enrichie."""
@@ -139,7 +141,7 @@ async def _documents_needing_extraction(
         if version_id in seen:
             continue
         seen.add(version_id)
-        if (meta or {}).get(_ENRICHED_FLAG):
+        if not force and (meta or {}).get(_ENRICHED_FLAG):
             continue
         out.append((doc_id, version_id))
     return out
@@ -217,6 +219,7 @@ async def run_extract_job(
             logger.warning("extract_job_missing", job_id=str(job_id))
             return
         collection_id = job.collection_id
+        force = job.blob_key == "force"
         job.status = JobStatus.RUNNING
         job.stage = "extract"
         job.progress = 0.0
@@ -225,7 +228,9 @@ async def run_extract_job(
 
     try:
         async with session_factory() as session:
-            targets = await _documents_needing_extraction(session, collection_id)
+            targets = await _documents_needing_extraction(
+                session, collection_id, force=force
+            )
 
         provider = build_enrichment_provider(settings)
         total = len(targets) or 1
