@@ -75,6 +75,9 @@ function dispatch(frame: SseFrame, handlers: ChatStreamHandlers): void {
     case 'plan_step':
       handlers.onPlanStep?.(data as never);
       break;
+    case 'web_search':
+      handlers.onWebSearch?.(data as never);
+      break;
     case 'done':
       handlers.onDone?.(data as never);
       break;

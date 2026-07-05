@@ -13,6 +13,7 @@ import uuid
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette import EventSourceResponse, ServerSentEvent
 
 from helixrag_api.deps import CurrentUserDep, SessionDep, SettingsDep
@@ -37,9 +38,17 @@ from helixrag_core.errors import AppError
 from helixrag_core.llm.resolve import resolve_chat_provider
 from helixrag_core.ml.client import MLClientProtocol
 from helixrag_core.models import User
-from helixrag_core.models.chat import Citation, Conversation, Message, MessageRole, MessageState
+from helixrag_core.models.chat import (
+    Citation,
+    CitationOrigin,
+    Conversation,
+    Message,
+    MessageRole,
+    MessageState,
+)
 from helixrag_core.retrieval import select_search_backend
 from helixrag_core.services import conversation_service as convo
+from helixrag_core.websearch.provider import WebSearchProvider
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -54,6 +63,15 @@ class DeepSearchDuelConflictError(AppError):
     code = "deep_search_duel_conflict"
     status = 409
     default_message = "La recherche approfondie et le duel de modèles sont incompatibles"
+
+
+class WebUnavailableError(AppError):
+    code = "web_unavailable"
+    status = 409
+    default_message = (
+        "La recherche web n'est pas disponible : aucun fournisseur configuré, ou le "
+        "web n'est pas activé pour cette conversation"
+    )
 
 
 def _locks(request: Request) -> dict[uuid.UUID, asyncio.Lock]:
@@ -74,6 +92,7 @@ def _view_out(view: convo.ConversationView) -> ConversationOut:
         updated_at=c.updated_at,
         message_count=view.message_count,
         scope_stale=view.scope_stale,
+        web_enabled=c.web_enabled,
     )
 
 
@@ -88,12 +107,45 @@ def _conversation_out(
         updated_at=c.updated_at,
         message_count=message_count,
         scope_stale=scope_stale,
+        web_enabled=c.web_enabled,
     )
 
 
-def _citation_out(c: Citation, doc: dict[str, object]) -> CitationOut:
+def _citation_out(c: Citation, docs: dict[uuid.UUID, dict[str, object]]) -> CitationOut:
+    """Sérialise une citation. Origin=web → métadonnées URL/site (pas de chunk)."""
+    if c.origin == CitationOrigin.WEB:
+        return CitationOut(
+            rank=c.rank,
+            origin="web",
+            chunk_id=None,
+            document_id=None,
+            document_title=c.web_title or c.url or "",
+            doc_type="web",
+            snippet=c.snippet,
+            section_path=[],
+            version_no=c.version_no,
+            was_cited=c.was_cited,
+            url=c.url,
+            web_title=c.web_title,
+            site=c.site,
+        )
+    doc = docs.get(c.chunk_id) if c.chunk_id is not None else None
+    if doc is None:
+        # Interne mais chunk introuvable (document purgé) : citation dégradée mais
+        # jamais cassée — on garde rang/extrait/version.
+        return CitationOut(
+            rank=c.rank,
+            origin="internal",
+            chunk_id=c.chunk_id,
+            document_title="",
+            doc_type="text",
+            snippet=c.snippet,
+            version_no=c.version_no,
+            was_cited=c.was_cited,
+        )
     return CitationOut(
         rank=c.rank,
+        origin="internal",
         chunk_id=c.chunk_id,
         document_id=doc["id"],
         document_title=doc["title"],
@@ -140,6 +192,7 @@ async def patch_conversation(
         title=body.title,
         model_id=body.model_id,
         scope_collection_ids=body.scope_collection_ids,
+        web_enabled=body.web_enabled,
     )
     messages = await convo.list_messages(session, conversation_id)
     stale = await convo.scope_is_stale(session, conversation)
@@ -181,7 +234,7 @@ async def get_messages(
                 usage=message.usage,
                 state=message.state.value,
                 duel_group=message.duel_group,
-                citations=[_citation_out(c, docs[c.chunk_id]) for c in citations],
+                citations=[_citation_out(c, docs) for c in citations],
             )
         )
     return out
@@ -195,7 +248,7 @@ async def _citation_documents(
 
     from helixrag_core.models.document import Chunk, Document, DocumentVersion
 
-    chunk_ids = [c.chunk_id for c in citations]
+    chunk_ids = [c.chunk_id for c in citations if c.chunk_id is not None]
     if not chunk_ids:
         return {}
     rows = await session.execute(
@@ -234,6 +287,24 @@ async def _resolve_provider(
     return await resolve_chat_provider(session, settings, model_id)  # type: ignore[arg-type]
 
 
+async def _resolve_web_provider(
+    request: Request, session: AsyncSession, settings: Settings, *, needed: bool
+) -> WebSearchProvider | None:
+    """Fournisseur web (005) : override de test via app.state, sinon app_settings.
+
+    `needed=False` → None (aucune construction inutile). Les tests injectent un
+    `FakeWebSearchProvider` via `app.state.web_provider_override`."""
+    if not needed:
+        return None
+    override = getattr(request.app.state, "web_provider_override", None)
+    if override is not None:
+        provider: WebSearchProvider = override
+        return provider
+    from helixrag_core.websearch.provider import build_web_provider
+
+    return await build_web_provider(session, settings)
+
+
 async def _stream_events(
     request: Request,
     settings: Settings,
@@ -244,6 +315,7 @@ async def _stream_events(
     regenerate: bool,
     duel_model_id: str | None = None,
     deep_search: bool = False,
+    force_web: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     """Générateur SSE : session dédiée committée à la fin (persistance robuste)."""
     session_factory = request.app.state.session_factory
@@ -256,6 +328,12 @@ async def _stream_events(
         # Les tests injectent un provider déterministe via app.state (sans réseau).
         provider = await _resolve_provider(
             request, settings, session, conversation.model_id
+        )
+        # Fournisseur web (005) : construit uniquement si le web peut jouer pour ce
+        # message (activé sur la conversation OU forcé) — évite tout travail sinon.
+        web_provider = await _resolve_web_provider(
+            request, session, settings,
+            needed=conversation.web_enabled or force_web,
         )
 
         # Inclut les supersédés : les positions doivent rester uniques et croissantes
@@ -294,12 +372,14 @@ async def _stream_events(
             settings=settings,
             provider=provider,  # type: ignore[arg-type]
             aux_provider=provider,  # type: ignore[arg-type]
+            web_provider=web_provider,
         )
 
         if duel_model_id is not None and not regenerate:
             async for ev in _run_duel(
                 request, settings, deps, conversation, user, question,
                 next_pos=next_pos, duel_model_id=duel_model_id, is_first=is_first,
+                force_web=force_web,
             ):
                 yield ev
             return
@@ -330,6 +410,7 @@ async def _stream_events(
             else generate_response(
                 deps, conversation, user, question,
                 assistant_message=assistant, is_first_exchange=is_first,
+                force_web=force_web,
             )
         )
 
@@ -363,6 +444,7 @@ async def _run_duel(
     next_pos: int,
     duel_model_id: str,
     is_first: bool,
+    force_web: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     """Crée deux messages assistants (même duel_group) et streame le duel (T024)."""
     session = deps.session
@@ -391,6 +473,7 @@ async def _run_duel(
             branch_a=(msg_a, conversation.model_id, provider_a),
             branch_b=(msg_b, duel_model_id, provider_b),  # type: ignore[arg-type]
             duel_group=duel_group, is_first_exchange=is_first,
+            force_web=force_web,
         ):
             yield ServerSentEvent(event=event_name, data=_json(data))
         conversation.updated_at = utcnow()
@@ -429,6 +512,7 @@ async def _guarded_stream(
     regenerate: bool,
     duel_model_id: str | None = None,
     deep_search: bool = False,
+    force_web: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
@@ -436,7 +520,8 @@ async def _guarded_stream(
     async with lock:
         async for event in _stream_events(
             request, settings, conversation_id, user_id, question,
-            regenerate=regenerate, duel_model_id=duel_model_id, deep_search=deep_search,
+            regenerate=regenerate, duel_model_id=duel_model_id,
+            deep_search=deep_search, force_web=force_web,
         ):
             yield event
 
@@ -456,6 +541,17 @@ async def post_message(
     # Duel et recherche approfondie sont exclusifs (contrat api.md §Chat).
     if body.deep_search and body.duel_model_id is not None:
         raise DeepSearchDuelConflictError()
+    # « Étendre au web » (005) : force_web n'a de sens qu'avec un fournisseur web
+    # configuré. On refuse tôt (409 web_unavailable) si aucun n'est disponible —
+    # force_web implique l'activation PONCTUELLE (le web_enabled de la conversation
+    # n'est PAS requis dans ce cas : le choix explicite prime). L'auto-bascule (sans
+    # force_web) reste, elle, silencieuse quand le web est absent (jamais d'erreur).
+    if body.force_web:
+        web_provider = await _resolve_web_provider(
+            request, session, settings, needed=True
+        )
+        if web_provider is None:
+            raise WebUnavailableError()
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
         raise GenerationInProgressError()
@@ -463,7 +559,7 @@ async def post_message(
         _guarded_stream(
             request, settings, conversation.id, user.id, body.content,
             regenerate=False, duel_model_id=body.duel_model_id,
-            deep_search=body.deep_search,
+            deep_search=body.deep_search, force_web=body.force_web,
         )
     )
 

@@ -2,6 +2,7 @@ from helixrag_core.models.audit import AuditLog
 from helixrag_core.models.chat import (
     AnswerTrace,
     Citation,
+    CitationOrigin,
     Conversation,
     ConversationStatus,
     CredentialStatus,
@@ -22,6 +23,7 @@ from helixrag_core.models.document import (
 )
 from helixrag_core.models.entity import ChunkEntity, Entity, EntityKind, GraphEdge
 from helixrag_core.models.graph import ContradictionVerdict, normalize_pair
+from helixrag_core.models.settings import AppSetting
 from helixrag_core.models.source import (
     IngestJob,
     JobStatus,
@@ -34,11 +36,13 @@ from helixrag_core.models.user import RefreshSession, User, UserRole
 
 __all__ = [
     "AnswerTrace",
+    "AppSetting",
     "AuditLog",
     "Chunk",
     "ChunkEntity",
     "ChunkKind",
     "Citation",
+    "CitationOrigin",
     "Collection",
     "CollectionMember",
     "CollectionRole",

@@ -84,6 +84,25 @@ class Settings(BaseSettings):
     # Plafond de nœuds affichés par l'écran Graphe (T002/T008 — défaut 400).
     graph_max_nodes: int = Field(default=400, ge=1)
 
+    # ── Connecteurs vivants (005) ──
+    # Plafond global de pages par run du connecteur crawler (borne dure ; la config
+    # de la source peut demander moins, jamais plus — R3, plan.md).
+    crawler_max_pages: int = Field(default=100, ge=1)
+    # Timeout réseau par page (crawler + fetch web), en secondes.
+    crawler_fetch_timeout_s: float = Field(default=10.0, gt=0.0)
+
+    # ── Recherche web agentique (005, R1) ──
+    # Seuil de confiance sous lequel la bascule web se déclenche (si web activé) :
+    # si le meilleur score post-rerank < ce seuil ET conversation.web_enabled ET un
+    # provider web configuré → recherche web. Échelle du score cross-encoder (rerank).
+    web_confidence_threshold: float = Field(default=0.15, ge=0.0, le=1.0)
+    # Nombre maximum de pages web récupérées et lues par bascule (fetch parallèle).
+    web_max_results: int = Field(default=5, ge=1, le=20)
+    # Timeout par page web (fetch httpx) — borne l'edge case « page énorme ».
+    web_fetch_timeout_s: float = Field(default=10.0, gt=0.0)
+    # Troncature du texte principal extrait d'une page (constitution III, borné).
+    web_max_page_chars: int = Field(default=20000, ge=1000)
+
     @field_validator("database_url")
     @classmethod
     def _database_url_not_empty(cls, value: str) -> str:

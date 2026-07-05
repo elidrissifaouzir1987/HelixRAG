@@ -8,6 +8,7 @@ import { LibraryPage } from '../pages/LibraryPage';
 import { LoginPage } from '../pages/LoginPage';
 import { ProvidersPage } from '../pages/ProvidersPage';
 import { UsersPage } from '../pages/UsersPage';
+import { WebSettingsPage } from '../pages/WebSettingsPage';
 import { AppShell } from './AppShell';
 import { RequireAdmin, RequireAuth } from './guards';
 
@@ -30,6 +31,8 @@ export function AppRoutes() {
             <Route path="/users" element={<UsersPage />} />
             {/* US2 : réglages fournisseurs (clés cloud), admin uniquement */}
             <Route path="/settings/providers" element={<ProvidersPage />} />
+            {/* 005-web-agentique : réglages recherche web, admin uniquement */}
+            <Route path="/settings/web" element={<WebSettingsPage />} />
           </Route>
 
           {/* 002-ingestion : Bibliothèque + Connecteurs */}

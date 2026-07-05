@@ -74,6 +74,15 @@
   /* Focus */
   --ring: oklch(50% 0.19 288);
 
+  /*
+   * Recherche web (005-web-agentique) — teinte sarcelle/cyan, franchement distincte
+   * de l'accent iris pour que citations web ≠ citations corpus au premier regard.
+   * (≈ 5:1 avec --on-web, ≈ 4.7:1 sur --surface-1)
+   */
+  --web: oklch(52% 0.11 220);
+  --web-soft: oklch(95% 0.03 220);
+  --on-web: oklch(100% 0 0);
+
   /* Ombres — discrètes, teintées du gris d'encre */
   --shadow-1: 0 1px 2px oklch(20% 0.02 285 / 0.06), 0 1px 1px oklch(20% 0.02 285 / 0.04);
   --shadow-2:
@@ -127,6 +136,11 @@
   --on-danger: oklch(100% 0 0);
 
   --ring: oklch(74% 0.126 288);
+
+  /* Recherche web — plus lumineuse en sombre, texte foncé dessus (≈ 8:1). */
+  --web: oklch(75% 0.1 220);
+  --web-soft: oklch(27% 0.045 220);
+  --on-web: oklch(18% 0.03 220);
 
   --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
   --shadow-2: 0 2px 4px oklch(0% 0 0 / 0.35), 0 16px 40px -8px oklch(0% 0 0 / 0.5);

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { PanelRightIcon } from '../components/icons';
+import { GlobeIcon, PanelRightIcon } from '../components/icons';
 import { toast } from '../components/ui/Toaster';
 import { api } from '../lib/api';
 import { consumeChatDraft } from './graph/chatDraft';
@@ -16,7 +16,10 @@ import type {
   ModelOut,
   SseError,
   SsePlanStep,
+  SseWebSearch,
 } from '../lib/types';
+import { isWebCitation } from '../lib/types';
+import { WebToggle } from './chat/WebToggle';
 import { ChatThread } from './chat/ChatThread';
 import { Composer } from './chat/Composer';
 import { ConversationSidebar } from './chat/ConversationSidebar';
@@ -50,6 +53,8 @@ interface StreamState {
   duel: DuelBranch[] | null;
   /** Étapes du plan d'une recherche approfondie (dernière par index). */
   plan: SsePlanStep[];
+  /** Dernier événement de recherche web (005-web-agentique) ; null hors bascule. */
+  webSearch: SseWebSearch | null;
 }
 
 const EMPTY_STREAM: StreamState = {
@@ -61,6 +66,7 @@ const EMPTY_STREAM: StreamState = {
   finalized: false,
   duel: null,
   plan: [],
+  webSearch: null,
 };
 
 export function ChatPage() {
@@ -191,6 +197,27 @@ export function ChatPage() {
     panelCitations.length > 0 &&
     panelCitations.every((c) => !c.was_cited);
 
+  // Web activé pour la conversation (défaut false — vie privée d'abord, FR-012).
+  const webEnabled = activeConversation?.web_enabled ?? false;
+
+  // « Étendre au web » (US1) : proposé quand le web est possible pour la conversation ET
+  // que la dernière réponse persistée n'a AUCUNE source interne (panneau vide, aucune
+  // citation corpus, ou « aucune source utilisée »). Jamais pendant un flux ou un duel.
+  const lastAssistantMessage = useMemo<MessageOut | null>(
+    () => [...messages].reverse().find((m) => m.role === 'assistant') ?? null,
+    [messages],
+  );
+  const hasInternalCitation = (lastAssistantMessage?.citations ?? []).some(
+    (c) => !isWebCitation(c),
+  );
+  const canExtendToWeb =
+    webEnabled &&
+    !streaming &&
+    !stream.duel &&
+    lastAssistantMessage != null &&
+    lastAssistantMessage.state === 'complete' &&
+    !hasInternalCitation;
+
   /* --------------------------------------------------------------- */
   /* Panneau sources : ouverture + surlignage depuis une citation      */
   /* --------------------------------------------------------------- */
@@ -218,6 +245,13 @@ export function ChatPage() {
   const openViewerByRank = useCallback(
     (rank: number) => {
       const citation = panelCitations.find((c) => c.rank === rank);
+      // Citation web : pas de visionneuse — on ouvre l'URL dans un nouvel onglet
+      // (rel=noopener) et on surligne la carte du panneau. Sinon, visionneuse ancrée.
+      if (citation && isWebCitation(citation)) {
+        if (citation.url) window.open(citation.url, '_blank', 'noopener,noreferrer');
+        openCitation(rank);
+        return;
+      }
       if (citation) setViewerCitation(citation);
       else openCitation(rank);
     },
@@ -302,6 +336,7 @@ export function ChatPage() {
             };
           }),
         onSuggestions: (data) => setStream((s) => ({ ...s, suggestions: data.items })),
+        onWebSearch: (data) => setStream((s) => ({ ...s, webSearch: data })),
         onPlanStep: (data) =>
           setStream((s) => {
             // Une étape est identifiée par son index ; la dernière émission (done/empty/
@@ -322,7 +357,17 @@ export function ChatPage() {
       setStreaming(false);
 
       if (errored.value) {
-        toast({ title: errored.value.message, variant: 'danger' });
+        // 409 web_unavailable (« Étendre au web » sans fournisseur/activation) :
+        // message explicatif + orientation vers les réglages / l'administrateur.
+        if (errored.value.code === 'web_unavailable') {
+          toast({
+            title: t.errors.web_unavailable,
+            description: t.extendToWebUnavailable,
+            variant: 'danger',
+          });
+        } else {
+          toast({ title: errored.value.message, variant: 'danger' });
+        }
       }
 
       await queryClient.invalidateQueries({ queryKey: ['messages', targetConversationId] });
@@ -513,6 +558,37 @@ export function ChatPage() {
     [conversationId, queryClient],
   );
 
+  // Interrupteur « Recherche web » (005-web-agentique) → PATCH web_enabled.
+  const handleWebToggle = useCallback(
+    async (next: boolean) => {
+      if (!conversationId) return;
+      try {
+        const updated = await api.updateConversation(conversationId, { web_enabled: next });
+        queryClient.setQueryData<ConversationOut[]>(['conversations'], (prev) =>
+          (prev ?? []).map((c) => (c.id === conversationId ? updated : c)),
+        );
+        toast({
+          title: next ? t.webEnabledToast : t.webDisabledToast,
+          variant: 'success',
+        });
+      } catch (error) {
+        toast({ title: errorMessage(error), variant: 'danger' });
+      }
+    },
+    [conversationId, queryClient],
+  );
+
+  // « Étendre au web » : rejoue le dernier message utilisateur avec force_web (US1).
+  const handleExtendToWeb = useCallback(async () => {
+    if (!conversationId || streaming) return;
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+    if (!lastUser) return;
+    await runStream(conversationId, `/conversations/${conversationId}/messages`, {
+      content: lastUser.content,
+      force_web: true,
+    });
+  }, [conversationId, streaming, messages, runStream]);
+
   // Abandon du flux si l'utilisateur quitte la page pendant le streaming.
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -552,12 +628,28 @@ export function ChatPage() {
             <h1 className="truncate text-base font-semibold text-text-primary">
               {activeConversation?.title?.trim() || t.title}
             </h1>
+            {activeConversation && webEnabled && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-web-soft px-2 py-0.5 text-xs font-medium text-web"
+                title={t.webToggleTooltip}
+              >
+                <GlobeIcon size={11} />
+                {t.webEnabledBadge}
+              </span>
+            )}
             {activeConversation && (
               <ScopeControl
                 collections={collections}
                 scopeIds={activeConversation.scope_collection_ids}
                 disabled={streaming}
                 onApply={(ids) => void handleScopeChange(ids)}
+              />
+            )}
+            {activeConversation && (
+              <WebToggle
+                enabled={webEnabled}
+                disabled={streaming}
+                onToggle={(next) => void handleWebToggle(next)}
               />
             )}
           </div>
@@ -602,10 +694,13 @@ export function ChatPage() {
             streamingActive={streaming && stream.duel === null}
             duelBranches={stream.duel}
             planSteps={stream.plan}
+            webSearch={stream.webSearch}
+            canExtendToWeb={canExtendToWeb}
             activeRank={activeRank}
             suggestions={suggestions}
             onOpenCitation={openViewerByRank}
             onRegenerate={() => void handleRegenerate()}
+            onExtendToWeb={() => void handleExtendToWeb()}
             onSuggestion={(text) => void sendMessage(text)}
             onChooseDuel={(messageId) => void handleChooseDuel(messageId)}
           />

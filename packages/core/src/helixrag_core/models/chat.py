@@ -61,6 +61,13 @@ class CredentialStatus(enum.StrEnum):
     INVALID = "invalid"
 
 
+class CitationOrigin(enum.StrEnum):
+    """Origine d'une citation (005, FR-003) : corpus interne vs page web."""
+
+    INTERNAL = "internal"
+    WEB = "web"
+
+
 class Conversation(TimestampMixin, Base):
     __tablename__ = "conversations"
 
@@ -76,6 +83,10 @@ class Conversation(TimestampMixin, Base):
         _enum(ConversationStatus, "conversation_status"),
         default=ConversationStatus.ACTIVE,
     )
+    # Recherche web activée PAR conversation (005, FR-012) — désactivée par défaut
+    # (vie privée d'abord, constitution I). Contrôle la bascule automatique ET la
+    # disponibilité de l'outil « web » de la recherche approfondie.
+    web_enabled: Mapped[bool] = mapped_column(default=False)
 
 
 class Message(TimestampMixin, Base):
@@ -105,7 +116,13 @@ class Message(TimestampMixin, Base):
 
 
 class Citation(Base):
-    """Lien message ↔ chunk — construit côté serveur (FR-014), jamais par le modèle."""
+    """Lien message ↔ source — construit côté serveur (FR-014), jamais par le modèle.
+
+    Deux origines (005, FR-003) :
+    - `internal` : ancrage habituel sur un `chunk` du corpus (chunk_id renseigné) ;
+    - `web`      : page web éphémère (chunk_id NULL ; url/web_title/site renseignés).
+    Les résultats web ne sont JAMAIS persistés comme documents (FR-005) — seule la
+    citation (URL, titre, extrait) est conservée dans la conversation."""
 
     __tablename__ = "citations"
     __table_args__ = (
@@ -117,14 +134,23 @@ class Citation(Base):
     message_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("messages.id", ondelete="CASCADE")
     )
-    # RESTRICT : une citation garde toujours son passage (data-model.md).
-    chunk_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("chunks.id", ondelete="RESTRICT")
+    # RESTRICT : une citation interne garde toujours son passage (data-model.md).
+    # NULLABLE depuis 005 : une citation web n'a pas de chunk (source éphémère).
+    chunk_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("chunks.id", ondelete="RESTRICT"), default=None
     )
+    origin: Mapped[CitationOrigin] = mapped_column(
+        _enum(CitationOrigin, "citation_origin"), default=CitationOrigin.INTERNAL
+    )
+    # Métadonnées web (renseignées uniquement pour origin=web).
+    url: Mapped[str | None] = mapped_column(String(1024), default=None)
+    web_title: Mapped[str | None] = mapped_column(String(300), default=None)
+    site: Mapped[str | None] = mapped_column(String(200), default=None)
     rank: Mapped[int]
     score: Mapped[float] = mapped_column(Float)
     snippet: Mapped[str] = mapped_column(String(500), default="")
-    version_no: Mapped[int]
+    # Version du document interne cité ; 0 pour une citation web (pas de version).
+    version_no: Mapped[int] = mapped_column(default=0)
     # Fourni au modèle (False) vs réellement cité [n] dans le texte final (True).
     was_cited: Mapped[bool] = mapped_column(default=False)
 

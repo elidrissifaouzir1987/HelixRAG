@@ -131,6 +131,7 @@ async def patch_conversation(
     title: str | None,
     model_id: str | None,
     scope_collection_ids: list[uuid.UUID] | None,
+    web_enabled: bool | None = None,
 ) -> Conversation:
     if title is not None:
         conversation.title = title
@@ -138,6 +139,8 @@ async def patch_conversation(
         conversation.model_id = model_id
     if scope_collection_ids is not None:
         conversation.scope_collection_ids = [str(c) for c in scope_collection_ids]
+    if web_enabled is not None:
+        conversation.web_enabled = web_enabled
     return conversation
 
 

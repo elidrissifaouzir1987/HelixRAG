@@ -36,6 +36,9 @@ import type {
   TimelineOut,
   TranscriptOut,
   UserOut,
+  WebSettingsInput,
+  WebSettingsOut,
+  WebSettingsTestOut,
 } from './types';
 
 /**
@@ -276,7 +279,13 @@ export const api = {
     request<ConversationOut>('/conversations', { method: 'POST', body: input }),
   updateConversation: (
     id: string,
-    input: { title?: string; model_id?: string; scope_collection_ids?: string[] },
+    input: {
+      title?: string;
+      model_id?: string;
+      scope_collection_ids?: string[];
+      // 005-web-agentique : interrupteur web PAR conversation (défaut false).
+      web_enabled?: boolean;
+    },
   ) => request<ConversationOut>(`/conversations/${id}`, { method: 'PATCH', body: input }),
   deleteConversation: (id: string) =>
     request<void>(`/conversations/${id}`, { method: 'DELETE' }),
@@ -299,6 +308,14 @@ export const api = {
     request<ProviderVerifyOut>(`/providers/${provider}/verify`, { method: 'POST' }),
   deleteProvider: (provider: ProviderId) =>
     request<void>(`/providers/${provider}`, { method: 'DELETE' }),
+
+  // 005-web-agentique — réglages recherche web (admin). La clé Brave est write-only.
+  getWebSettings: () => request<WebSettingsOut>('/settings/web'),
+  updateWebSettings: (input: WebSettingsInput) =>
+    request<void>('/settings/web', { method: 'PUT', body: input }),
+  // Recherche de test : valide le fournisseur configuré → {ok, results, provider}.
+  testWebSettings: () =>
+    request<WebSettingsTestOut>('/settings/web/test', { method: 'POST' }),
 
   // US4 — Viewer ancré : blob brut (via URL construite ailleurs) + transcript.
   getTranscript: (documentId: string, versionNo: number) =>

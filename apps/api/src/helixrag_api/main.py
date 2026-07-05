@@ -23,6 +23,7 @@ from helixrag_api.routers import (
     ingest_jobs,
     providers,
     search,
+    settings_web,
     sources,
     traces,
     uploads,
@@ -260,6 +261,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         conversations.router,
         providers.models_router,
         providers.providers_router,
+        settings_web.router,
         viewer.router,
         traces.router,
     ):

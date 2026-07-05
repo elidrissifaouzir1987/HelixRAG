@@ -35,6 +35,12 @@ from helixrag_core.chat.prompts import (
     passage_section_label,
 )
 from helixrag_core.chat.titles import generate_suggestions, generate_title
+from helixrag_core.chat.web_fusion import (
+    WebFusionOutcome,
+    WebPassage,
+    run_web_fusion,
+    should_trigger_web,
+)
 from helixrag_core.config import Settings
 from helixrag_core.llm.catalog import estimate_cost_usd
 from helixrag_core.llm.chat import (
@@ -49,6 +55,7 @@ from helixrag_core.models import User
 from helixrag_core.models.chat import (
     AnswerTrace,
     Citation,
+    CitationOrigin,
     Conversation,
     Message,
     MessageRole,
@@ -56,6 +63,7 @@ from helixrag_core.models.chat import (
 )
 from helixrag_core.retrieval.backend import SearchBackend
 from helixrag_core.retrieval.service import RetrievedPassage, retrieve
+from helixrag_core.websearch.provider import WebSearchProvider
 
 # (event_name, data) — le routeur les convertit en ServerSentEvent.
 SseData = dict[str, object]
@@ -73,11 +81,14 @@ class ChatDeps:
     provider: ChatProvider
     # Provider auxiliaire pour titre/suggestions/réécriture (souvent le même).
     aux_provider: ChatProvider | None = None
+    # Fournisseur de recherche web (005) ; None → web indisponible (bascule impossible).
+    web_provider: WebSearchProvider | None = None
 
 
 def _citation_out(passage: RetrievedPassage, rank: int, was_cited: bool) -> SseData:
     return {
         "rank": rank,
+        "origin": "internal",
         "chunk_id": str(passage.chunk_id),
         "document_id": str(passage.document_id),
         "document_title": passage.document_title,
@@ -89,7 +100,59 @@ def _citation_out(passage: RetrievedPassage, rank: int, was_cited: bool) -> SseD
         "t1": passage.t1,
         "version_no": passage.version_no,
         "was_cited": was_cited,
+        # Champs web (null pour une source interne) — CitationOut unifié (005, R2).
+        "url": None,
+        "web_title": None,
+        "site": None,
     }
+
+
+def _web_citation_out(passage: WebPassage, rank: int, was_cited: bool) -> SseData:
+    """Sortie citation d'un pseudo-passage web (origin=web, pas de chunk/ancrage)."""
+    return {
+        "rank": rank,
+        "origin": "web",
+        "chunk_id": None,
+        "document_id": None,
+        "document_title": passage.title,
+        "doc_type": "web",
+        "snippet": passage.snippet,
+        "section_path": [],
+        "page": None,
+        "t0": None,
+        "t1": None,
+        "version_no": 0,
+        "was_cited": was_cited,
+        "url": passage.url,
+        "web_title": passage.title,
+        "site": passage.site,
+    }
+
+
+async def _collect_web_fusion(
+    deps: ChatDeps, question: str
+) -> AsyncIterator[tuple[str, object]]:
+    """Exécute la bascule web, relaie les SSE `web_search`, expose l'issue finale.
+
+    Émet les `("web_search", data)` réels puis UN marqueur interne
+    `("__result__", (web_passages, web_trace))` — évite de propager le type opaque
+    du marqueur de `run_web_fusion` dans l'appelant."""
+    assert deps.web_provider is not None
+    web_passages: list[WebPassage] = []
+    web_trace: dict[str, object] | None = None
+    async for kind, payload in run_web_fusion(
+        question, provider=deps.web_provider, settings=deps.settings
+    ):
+        if kind == "__web_outcome__" and isinstance(payload, WebFusionOutcome):
+            web_passages = payload.web_passages
+            web_trace = {
+                "queries": payload.trace.queries,
+                "urls_read": payload.trace.urls_read,
+                "status": payload.trace.status,
+            }
+        else:
+            yield (kind, payload)
+    yield ("__result__", (web_passages, web_trace))
 
 
 async def _history(session: AsyncSession, conversation_id: uuid.UUID) -> list[ChatMessage]:
@@ -137,11 +200,13 @@ async def generate_response(
     *,
     assistant_message: Message,
     is_first_exchange: bool,
+    force_web: bool = False,
 ) -> AsyncIterator[SseEvent]:
     """Génère la réponse à `question` et streame les événements SSE.
 
     `assistant_message` a déjà été créé et flushé par la route (id connu pour
     `message_start`). L'historique inclut le message utilisateur déjà persisté.
+    `force_web` (« Étendre au web ») force la bascule web même si la confiance suffit.
     """
     session = deps.session
     scope = [uuid.UUID(c) for c in conversation.scope_collection_ids] or None
@@ -161,19 +226,40 @@ async def generate_response(
     )
     passages = result.passages
 
-    # Trace admin (FR-015) — persistée quel que soit le chemin.
+    # ── Bascule web (005, R1) : sous le seuil de confiance OU force_web ──
+    web_passages: list[WebPassage] = []
+    web_trace: dict[str, object] | None = None
+    if should_trigger_web(
+        passages,
+        web_enabled=conversation.web_enabled,
+        force_web=force_web,
+        provider=deps.web_provider,
+        settings=deps.settings,
+    ):
+        async for kind, payload in _collect_web_fusion(deps, question):
+            if kind == "__result__" and isinstance(payload, tuple):
+                web_passages, web_trace = payload
+            elif isinstance(payload, dict):
+                yield (kind, payload)
+
+    # Trace admin (FR-015 + FR-004) — persistée quel que soit le chemin ; les requêtes
+    # web (et URLs lues) s'ajoutent au JSON existant (candidates/rewritten_queries).
+    candidates = list(result.trace.candidates)
+    if web_trace is not None:
+        candidates.append({"kind": "web_search", **web_trace})
     session.add(
         AnswerTrace(
             message_id=assistant_message.id,
             rewritten_queries=result.trace.rewritten_queries,
-            candidates=result.trace.candidates,
+            candidates=candidates,
             kept=result.trace.kept,
             timings_ms=result.trace.timings_ms,
         )
     )
 
     # ── Chemin « aucune source » (FR-002) : réponse FIXE, aucun appel LLM ──
-    if not passages:
+    # (aucun passage interne ET aucun passage web exploitable)
+    if not passages and not web_passages:
         yield ("citations", {"passages": []})
         yield ("delta", {"text": NO_SOURCE_ANSWER, "message_id": mid})
         assistant_message.content = NO_SOURCE_ANSWER
@@ -189,10 +275,16 @@ async def generate_response(
         return
 
     # Émet les citations FOURNIES avant le texte (panneau sources immédiat).
-    yield (
-        "citations",
-        {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
-    )
+    # Les passages web sont numérotés À LA SUITE des internes (même espace de rangs).
+    n_internal = len(passages)
+    citation_payloads: list[SseData] = [
+        _citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)
+    ]
+    citation_payloads += [
+        _web_citation_out(wp, n_internal + i + 1, was_cited=False)
+        for i, wp in enumerate(web_passages)
+    ]
+    yield ("citations", {"passages": citation_payloads})
 
     # ── Synthèse citée (chemin factorisé, réutilisé par la recherche approfondie) ──
     answer, stream_error = None, None
@@ -203,6 +295,7 @@ async def generate_response(
         passages,
         assistant_message=assistant_message,
         message_id=mid,
+        web_passages=web_passages,
     ):
         if kind == "__error__":
             stream_error = str(payload)
@@ -238,6 +331,7 @@ async def stream_cited_answer(
     *,
     assistant_message: Message,
     message_id: str,
+    web_passages: list[WebPassage] | None = None,
 ) -> AsyncIterator[tuple[str, object]]:
     """Streame une réponse SOURCÉE à partir de `passages` déjà retenus (R5, FR-014).
 
@@ -246,12 +340,18 @@ async def stream_cited_answer(
     - streame les `delta` puis résout les citations serveur et persiste `Citation`s ;
     - fixe l'usage + l'état COMPLETE du message.
 
+    Les `web_passages` (005, R2) sont numérotés À LA SUITE des internes dans le même
+    prompt (blocs `<web_data>` étiquetés) ; leurs citations sont persistées avec
+    `origin=web`, `chunk_id=None` et url/titre/site.
+
     Émet des événements SSE réels `(delta|citations_final|usage, data)` PLUS deux
     marqueurs internes non-SSE : `("__answer__", texte)` en cas de succès, ou
     `("__error__", message)` sur coupure provider (l'appelant décide de la
     finalisation error/interrupted, unifiée entre chat direct et deep search).
     L'appelant a déjà émis l'événement `citations` (panneau sources)."""
     session = deps.session
+    web_passages = web_passages or []
+    n_internal = len(passages)
     prompt_passages = [
         PromptPassage(
             rank=i + 1,
@@ -261,7 +361,19 @@ async def stream_cited_answer(
         )
         for i, p in enumerate(passages)
     ]
+    prompt_passages += [
+        PromptPassage(
+            rank=n_internal + i + 1,
+            title=wp.title,
+            section=wp.site,
+            text=wp.text,
+            origin="web",
+        )
+        for i, wp in enumerate(web_passages)
+    ]
     rank_to_passage = {i + 1: p for i, p in enumerate(passages)}
+    rank_to_web = {n_internal + i + 1: wp for i, wp in enumerate(web_passages)}
+    all_ranks = set(rank_to_passage) | set(rank_to_web)
 
     history = truncate_history(
         await _history(session, conversation.id), deps.settings.chat_history_max_chars
@@ -301,8 +413,9 @@ async def stream_cited_answer(
         yield ("__error__", stream_error)
         return
 
-    cited_ranks = resolve_cited_ranks(answer, set(rank_to_passage))
+    cited_ranks = resolve_cited_ranks(answer, all_ranks)
     _persist_citations(session, assistant_message, rank_to_passage, cited_ranks)
+    _persist_web_citations(session, assistant_message, rank_to_web, cited_ranks)
 
     cost = estimate_cost_usd(conversation.model_id, input_tokens, output_tokens)
     assistant_message.usage = {
@@ -349,10 +462,36 @@ def _persist_citations(
             Citation(
                 message_id=message.id,
                 chunk_id=passage.chunk_id,
+                origin=CitationOrigin.INTERNAL,
                 rank=rank,
                 score=passage.score,
                 snippet=passage.snippet,
                 version_no=passage.version_no,
+                was_cited=rank in cited_ranks,
+            )
+        )
+
+
+def _persist_web_citations(
+    session: AsyncSession,
+    message: Message,
+    rank_to_web: dict[int, WebPassage],
+    cited_ranks: set[int],
+) -> None:
+    """Persiste les citations web (005, R2) : origin=web, chunk_id=None, url/titre/site."""
+    for rank, wp in rank_to_web.items():
+        session.add(
+            Citation(
+                message_id=message.id,
+                chunk_id=None,
+                origin=CitationOrigin.WEB,
+                url=wp.url,
+                web_title=wp.title,
+                site=wp.site,
+                rank=rank,
+                score=0.0,
+                snippet=wp.snippet,
+                version_no=0,
                 was_cited=rank in cited_ranks,
             )
         )
@@ -380,6 +519,7 @@ async def generate_duel_response(
     branch_b: tuple[Message, str, ChatProvider],
     duel_group: uuid.UUID,
     is_first_exchange: bool,
+    force_web: bool = False,
 ) -> AsyncIterator[SseEvent]:
     """Duel : UN retrieval partagé, DEUX modèles streamés EN PARALLÈLE (sse.md).
 
@@ -387,7 +527,9 @@ async def generate_duel_response(
     des `delta` entrelacés porteurs de `message_id`, puis par branche
     `citations_final` + `usage`, et enfin un SEUL `done`. Pas de suggestions.
     Une erreur d'un provider marque SON message `error` ; l'autre continue.
-    """
+
+    La bascule web (005) est PARTAGÉE : une seule recherche, mêmes passages web pour
+    les deux branches (numérotés à la suite des internes)."""
     session = deps.session
     scope = [uuid.UUID(c) for c in conversation.scope_collection_ids] or None
 
@@ -416,20 +558,39 @@ async def generate_duel_response(
     )
     passages = result.passages
 
+    # ── Bascule web PARTAGÉE (005) : une seule recherche, mêmes passages web ──
+    web_passages: list[WebPassage] = []
+    web_trace: dict[str, object] | None = None
+    if should_trigger_web(
+        passages,
+        web_enabled=conversation.web_enabled,
+        force_web=force_web,
+        provider=deps.web_provider,
+        settings=deps.settings,
+    ):
+        async for kind, payload in _collect_web_fusion(deps, question):
+            if kind == "__result__" and isinstance(payload, tuple):
+                web_passages, web_trace = payload
+            elif isinstance(payload, dict):
+                yield (kind, payload)
+
     # Trace admin par branche (chaque message a sa propre trace, même retrieval).
+    duel_candidates = list(result.trace.candidates)
+    if web_trace is not None:
+        duel_candidates.append({"kind": "web_search", **web_trace})
     for b in branches:
         session.add(
             AnswerTrace(
                 message_id=b.message.id,
                 rewritten_queries=result.trace.rewritten_queries,
-                candidates=result.trace.candidates,
+                candidates=duel_candidates,
                 kept=result.trace.kept,
                 timings_ms=result.trace.timings_ms,
             )
         )
 
     # ── Chemin « aucune source » : réponse FIXE identique aux deux, aucun LLM ──
-    if not passages:
+    if not passages and not web_passages:
         yield ("citations", {"passages": []})
         for b in branches:
             mid = str(b.message.id)
@@ -446,7 +607,8 @@ async def generate_duel_response(
         yield ("done", {"message_id": str(branches[0].message.id), "state": "complete"})
         return
 
-    # ── Assemblage du prompt partagé (passages numérotés) ──
+    # ── Assemblage du prompt partagé (passages numérotés internes puis web) ──
+    n_internal = len(passages)
     prompt_passages = [
         PromptPassage(
             rank=i + 1,
@@ -456,12 +618,24 @@ async def generate_duel_response(
         )
         for i, p in enumerate(passages)
     ]
+    prompt_passages += [
+        PromptPassage(
+            rank=n_internal + i + 1, title=wp.title, section=wp.site,
+            text=wp.text, origin="web",
+        )
+        for i, wp in enumerate(web_passages)
+    ]
     rank_to_passage = {i + 1: p for i, p in enumerate(passages)}
+    rank_to_web = {n_internal + i + 1: wp for i, wp in enumerate(web_passages)}
 
-    yield (
-        "citations",
-        {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
-    )
+    citation_payloads: list[SseData] = [
+        _citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)
+    ]
+    citation_payloads += [
+        _web_citation_out(wp, n_internal + i + 1, was_cited=False)
+        for i, wp in enumerate(web_passages)
+    ]
+    yield ("citations", {"passages": citation_payloads})
 
     history = truncate_history(
         await _history(session, conversation.id), deps.settings.chat_history_max_chars
@@ -506,7 +680,7 @@ async def generate_duel_response(
             elif kind == "__end__":
                 assert isinstance(payload, _DuelBranch)
                 async for ev in _finalize_branch(
-                    deps, conversation, payload, rank_to_passage
+                    deps, conversation, payload, rank_to_passage, rank_to_web
                 ):
                     yield ev
                 remaining -= 1
@@ -526,9 +700,11 @@ async def _finalize_branch(
     conversation: Conversation,
     branch: _DuelBranch,
     rank_to_passage: dict[int, RetrievedPassage],
+    rank_to_web: dict[int, WebPassage] | None = None,
 ) -> AsyncIterator[SseEvent]:
     """Finalise une branche de duel : citations/usage OU error (message_id porté)."""
     session = deps.session
+    rank_to_web = rank_to_web or {}
     mid = str(branch.message.id)
     answer = "".join(branch.collected)
     branch.message.content = answer
@@ -541,8 +717,10 @@ async def _finalize_branch(
         )
         return
 
-    cited_ranks = resolve_cited_ranks(answer, set(rank_to_passage))
+    all_ranks = set(rank_to_passage) | set(rank_to_web)
+    cited_ranks = resolve_cited_ranks(answer, all_ranks)
     _persist_citations(session, branch.message, rank_to_passage, cited_ranks)
+    _persist_web_citations(session, branch.message, rank_to_web, cited_ranks)
 
     cost = estimate_cost_usd(branch.model_id, branch.input_tokens, branch.output_tokens)
     branch.message.usage = {

@@ -273,6 +273,15 @@ export function ExternalLinkIcon({ size = 16, ...props }: IconProps) {
   );
 }
 
+export function GlobeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M2 8h12M8 2c1.8 1.6 2.8 3.8 2.8 6S9.8 12.4 8 14c-1.8-1.6-2.8-3.8-2.8-6S6.2 3.6 8 2Z" />
+    </svg>
+  );
+}
+
 export function PanelRightIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...svgProps(size, props)}>

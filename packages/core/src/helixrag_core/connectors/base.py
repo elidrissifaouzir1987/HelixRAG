@@ -47,9 +47,13 @@ class Connector(Protocol):
 
 def _static_registry() -> dict[str, Connector]:
     # Repli interne : les connecteurs livrés, toujours disponibles.
+    from helixrag_core.connectors.confluence import ConfluenceConnector
+    from helixrag_core.connectors.crawler import CrawlerConnector
     from helixrag_core.connectors.folder import FolderConnector
     from helixrag_core.connectors.gdrive import GDriveConnector
     from helixrag_core.connectors.git import GitConnector
+    from helixrag_core.connectors.rss import RSSConnector
+    from helixrag_core.connectors.sharepoint import SharePointConnector
     from helixrag_core.connectors.upload import UploadConnector
 
     connectors: list[Connector] = [
@@ -57,6 +61,10 @@ def _static_registry() -> dict[str, Connector]:
         FolderConnector(),
         GitConnector(),
         GDriveConnector(),
+        CrawlerConnector(),
+        RSSConnector(),
+        SharePointConnector(),
+        ConfluenceConnector(),
     ]
     return {c.slug: c for c in connectors}
 

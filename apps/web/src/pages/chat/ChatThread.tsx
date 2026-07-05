@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { RefreshIcon } from '../../components/icons';
+import { GlobeIcon, RefreshIcon } from '../../components/icons';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { cn } from '../../lib/cn';
 import { strings } from '../../lib/strings';
-import type { MessageOut, ModelOut, SsePlanStep } from '../../lib/types';
+import type { MessageOut, ModelOut, SsePlanStep, SseWebSearch } from '../../lib/types';
 import type { DuelBranch } from './DuelColumns';
 import { DuelColumns } from './DuelColumns';
 import { MarkdownMessage } from './MarkdownMessage';
 import { PlanSteps } from './PlanSteps';
+import { WebSearchIndicator } from './WebSearchIndicator';
 
 const t = strings.chat;
 
@@ -58,10 +59,18 @@ interface ChatThreadProps {
   duelBranches: DuelBranch[] | null;
   /** Étapes du plan d'une recherche approfondie en cours (vide hors mode deep). */
   planSteps: SsePlanStep[];
+  /** État de la recherche web en cours (005-web-agentique) ; null si pas de bascule. */
+  webSearch: SseWebSearch | null;
+  /**
+   * « Étendre au web » disponible sous la dernière réponse : true si la conversation
+   * a le web possible ET que la réponse n'a aucune source interne. null = masqué.
+   */
+  canExtendToWeb: boolean;
   activeRank: number | null;
   suggestions: string[];
   onOpenCitation: (rank: number) => void;
   onRegenerate: () => void;
+  onExtendToWeb: () => void;
   onSuggestion: (text: string) => void;
   onChooseDuel: (messageId: string) => void;
 }
@@ -87,10 +96,13 @@ export function ChatThread({
   streamingActive,
   duelBranches,
   planSteps,
+  webSearch,
+  canExtendToWeb,
   activeRank,
   suggestions,
   onOpenCitation,
   onRegenerate,
+  onExtendToWeb,
   onSuggestion,
   onChooseDuel,
 }: ChatThreadProps) {
@@ -99,7 +111,7 @@ export function ChatThread({
   // Suivi du flux : on colle au bas à chaque mise à jour du contenu streamé.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, streamingContent, duelBranches, planSteps]);
+  }, [messages.length, streamingContent, duelBranches, planSteps, webSearch]);
 
   const duelGroups = useDuelGroups(messages);
   const renderedGroups = new Set<string>();
@@ -201,6 +213,13 @@ export function ChatThread({
           </div>
         )}
 
+        {/* Indicateur de recherche web (005-web-agentique, événement web_search). */}
+        {webSearch && (
+          <div aria-live="polite">
+            <WebSearchIndicator state={webSearch} />
+          </div>
+        )}
+
         {/* Message assistant en cours de streaming (avant persistance/refetch). */}
         {streamingActive && (
           <div className="flex flex-col" aria-live="polite" aria-atomic="false">
@@ -223,12 +242,27 @@ export function ChatThread({
           </div>
         )}
 
-        {showRegenerate && (
-          <div>
-            <Button variant="ghost" size="sm" onClick={onRegenerate}>
-              <RefreshIcon size={14} />
-              {t.regenerate}
-            </Button>
+        {(showRegenerate || (canExtendToWeb && !streaming)) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {showRegenerate && (
+              <Button variant="ghost" size="sm" onClick={onRegenerate}>
+                <RefreshIcon size={14} />
+                {t.regenerate}
+              </Button>
+            )}
+            {/* « Étendre au web » : rejoue la question avec force_web (US1, FR-002). */}
+            {canExtendToWeb && !streaming && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onExtendToWeb}
+                title={t.extendToWebHint}
+                className="text-web hover:bg-web-soft"
+              >
+                <GlobeIcon size={14} />
+                {t.extendToWeb}
+              </Button>
+            )}
           </div>
         )}
 

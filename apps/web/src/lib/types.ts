@@ -228,12 +228,24 @@ export interface UsageOut {
 }
 
 /**
+ * Origine d'une citation (005-web-agentique, FR-003) : `internal` = passage ancré du
+ * corpus (ancrage habituel) ; `web` = résultat de recherche web éphémère (URL/titre/site).
+ * Absent des réponses antérieures à 005 → traité comme `internal` par défaut.
+ */
+export type CitationOrigin = 'internal' | 'web';
+
+/**
  * Citation résolue côté serveur (FR-014) : lien message ↔ passage.
  * `was_cited` distingue les passages réellement cités des passages fournis.
+ *
+ * 005-web-agentique : une citation web porte `origin: "web"`, `url`, `web_title`, `site`
+ * et un `chunk_id` null (pas de passage interne associé). Les champs internes
+ * (`section_path`, `page`, `t0`/`t1`, `version_no`) restent présents mais vides/neutres.
  */
 export interface CitationOut {
   rank: number;
-  chunk_id: string;
+  /** null pour une citation web (aucun passage interne). */
+  chunk_id: string | null;
   document_id: string;
   document_title: string;
   doc_type: DocType;
@@ -244,6 +256,19 @@ export interface CitationOut {
   t1: number | null;
   version_no: number;
   was_cited: boolean;
+  /** Origine (défaut `internal` si absent, rétrocompat 001-004). */
+  origin?: CitationOrigin;
+  /** Citation web : URL de la page (lien nouvel onglet). */
+  url?: string | null;
+  /** Citation web : titre de la page. */
+  web_title?: string | null;
+  /** Citation web : nom de domaine / site source. */
+  site?: string | null;
+}
+
+/** true si la citation provient du web (origin explicitement `web`). */
+export function isWebCitation(citation: CitationOut): boolean {
+  return citation.origin === 'web';
 }
 
 export interface MessageOut {
@@ -267,6 +292,11 @@ export interface ConversationOut {
   scope_collection_ids: string[];
   updated_at: string;
   message_count: number;
+  /**
+   * 005-web-agentique : recherche web autorisée pour cette conversation (défaut false —
+   * vie privée d'abord, FR-012). Absent des réponses antérieures → traité comme false.
+   */
+  web_enabled?: boolean;
 }
 
 /** Corps de POST /conversations. */
@@ -331,6 +361,43 @@ export interface ProviderVerifyOut {
 }
 
 /* ------------------------------------------------------------------ */
+/* 005-web-agentique — réglages recherche web (admin)                  */
+/* ------------------------------------------------------------------ */
+
+/** Fournisseur de recherche web (FR-001). `none` = fonction désactivée. */
+export type WebProvider = 'none' | 'searxng' | 'brave';
+
+/**
+ * État des réglages web (GET /settings/web, admin). La clé Brave est write-only
+ * (`has_brave_key` indique seulement sa présence, jamais sa valeur).
+ */
+export interface WebSettingsOut {
+  provider: WebProvider;
+  searxng_url?: string | null;
+  has_brave_key: boolean;
+  /** Seuil de bascule (score de rerank sous lequel le web se déclenche). */
+  confidence_threshold: number;
+  max_results: number;
+}
+
+/** Corps de PUT /settings/web (write-only pour brave_api_key). */
+export interface WebSettingsInput {
+  provider: WebProvider;
+  searxng_url?: string | null;
+  /** Fourni uniquement pour (re)définir la clé Brave ; jamais relu. */
+  brave_api_key?: string;
+  confidence_threshold: number;
+  max_results: number;
+}
+
+/** Réponse de POST /settings/web/test (recherche de test). */
+export interface WebSettingsTestOut {
+  ok: boolean;
+  results: number;
+  provider: WebProvider;
+}
+
+/* ------------------------------------------------------------------ */
 /* 003 US4 — Viewer ancré                                              */
 /* ------------------------------------------------------------------ */
 
@@ -387,6 +454,24 @@ export interface SsePlanStep {
   status: PlanStepStatus;
   found?: number;
 }
+/**
+ * État d'une bascule vers la recherche web (005-web-agentique). `searching` = requêtes
+ * émises (affiche « recherche web… ») ; `done` = fusion prête (N résultats) ;
+ * `unavailable` = fournisseur en panne/quota/absent → réponse corpus seul, note discrète.
+ */
+export type WebSearchStatus = 'searching' | 'done' | 'unavailable';
+
+/**
+ * Événement `web_search` : émis AVANT `citations` quand la bascule web joue (seuil ou
+ * force_web). Les `queries` sont les requêtes émises, `results` le nombre de résultats
+ * une fois `done`.
+ */
+export interface SseWebSearch {
+  status: WebSearchStatus;
+  queries: string[];
+  results?: number;
+}
+
 export interface SseDone {
   message_id: string;
   state: 'complete';
@@ -407,6 +492,8 @@ export interface ChatStreamHandlers {
   onSuggestions?: (data: SseSuggestions) => void;
   /** Progression d'une recherche approfondie (mode deep). */
   onPlanStep?: (data: SsePlanStep) => void;
+  /** Bascule vers la recherche web (005-web-agentique) : searching → done|unavailable. */
+  onWebSearch?: (data: SseWebSearch) => void;
   onDone?: (data: SseDone) => void;
   onError?: (data: SseError) => void;
 }

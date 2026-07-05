@@ -134,7 +134,7 @@ async def get_sources(session: SessionDep, user: CurrentUserDep) -> list[SourceO
 
 @router.post("/sources", status_code=status.HTTP_201_CREATED)
 async def create_source(
-    body: SourceCreateIn, session: SessionDep, admin: AdminDep
+    body: SourceCreateIn, session: SessionDep, settings: SettingsDep, admin: AdminDep
 ) -> SourceOut:
     from helixrag_core.services import collection_service
 
@@ -148,6 +148,7 @@ async def create_source(
         collection_id=body.collection_id,
         config=dict(body.config),
         schedule=body.schedule,
+        settings=settings,
     )
     await session.flush()
     return _source_out(source, collection.id, collection.name, None)
@@ -155,7 +156,11 @@ async def create_source(
 
 @router.patch("/sources/{source_id}")
 async def patch_source(
-    source_id: uuid.UUID, body: SourcePatchIn, session: SessionDep, admin: AdminDep
+    source_id: uuid.UUID,
+    body: SourcePatchIn,
+    session: SessionDep,
+    settings: SettingsDep,
+    admin: AdminDep,
 ) -> SourceOut:
     source, coll_id, coll_name = await _load_visible_source(session, admin, source_id)
     new_status: SourceStatus | None = None
@@ -177,6 +182,7 @@ async def patch_source(
         schedule=body.schedule,
         schedule_set="schedule" in fields,
         status=new_status,
+        settings=settings,
     )
     last_run = await _latest_run(session, source_id)
     return _source_out(source, coll_id, coll_name, last_run)

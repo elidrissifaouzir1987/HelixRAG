@@ -22,6 +22,11 @@ dependencies = [
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
     "croniter>=3.0",
+    # Connecteurs vivants (005) — extraction article web (crawler + web fetch),
+    # parsing RSS/Atom, client credentials Microsoft Graph (SharePoint).
+    "trafilatura>=1.12",
+    "feedparser>=6.0",
+    "msal>=1.31",
     # Providers LLM chat (003) — importés PARESSEUSEMENT (le module llm/providers ne
     # les charge qu'au premier usage ; les tests tournent sans clé configurée, R3).
     "anthropic>=0.40",
@@ -36,6 +41,10 @@ upload = "helixrag_core.connectors.upload:UploadConnector"
 folder = "helixrag_core.connectors.folder:FolderConnector"
 git = "helixrag_core.connectors.git:GitConnector"
 gdrive = "helixrag_core.connectors.gdrive:GDriveConnector"
+crawler = "helixrag_core.connectors.crawler:CrawlerConnector"
+rss = "helixrag_core.connectors.rss:RSSConnector"
+sharepoint = "helixrag_core.connectors.sharepoint:SharePointConnector"
+confluence = "helixrag_core.connectors.confluence:ConfluenceConnector"
 
 [build-system]
 requires = ["hatchling"]

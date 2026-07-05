@@ -93,6 +93,42 @@ def _validate_config(connector_slug: str, config: dict[str, Any]) -> None:
         )
 
 
+# Connecteurs dont les secrets writeOnly sont chiffrés dans `credentials` dès la
+# création (pas de flux d'autorisation dédié, contrairement à gdrive dont le
+# client_secret sert l'échange OAuth et reste donc dans la config jusqu'aux tokens).
+_SECRET_ENCRYPT_SLUGS = {"sharepoint", "confluence"}
+
+
+def _secret_fields(connector_slug: str) -> list[str]:
+    """Champs `writeOnly` du config_schema = secrets à chiffrer hors de la config."""
+    if connector_slug not in _SECRET_ENCRYPT_SLUGS:
+        return []
+    schema = get_connector(connector_slug).config_schema
+    props = schema.get("properties", {}) if isinstance(schema, dict) else {}
+    return [
+        name
+        for name, spec in props.items()
+        if isinstance(spec, dict) and spec.get("writeOnly")
+    ]
+
+
+def _extract_secrets(
+    connector_slug: str, config: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Sépare (config sans secrets, secrets). Les valeurs expurgées ("••••") sont
+    ignorées (elles signalent « inchangé » depuis un SourceOut relu)."""
+    secrets: dict[str, Any] = {}
+    cleaned = dict(config)
+    for field in _secret_fields(connector_slug):
+        value = cleaned.get(field)
+        if value in (None, "", "••••"):
+            cleaned.pop(field, None)
+            continue
+        secrets[field] = value
+        cleaned.pop(field, None)
+    return cleaned, secrets
+
+
 # ── CRUD ─────────────────────────────────────────────────────────────────────
 
 
@@ -104,10 +140,18 @@ async def create_source(
     collection_id: uuid.UUID,
     config: dict[str, Any] | None = None,
     schedule: str | None = None,
+    settings: Settings | None = None,
 ) -> Source:
     get_connector(connector_slug)  # 404 si connecteur inconnu
     config = dict(config or {})
     _validate_config(connector_slug, config)
+    # Les secrets writeOnly (SharePoint/Confluence) sont chiffrés dans credentials.
+    config, secrets = _extract_secrets(connector_slug, config)
+    credentials: bytes | None = None
+    if secrets:
+        if settings is None:
+            raise SourceConfigError("Chiffrement indisponible pour ce connecteur.")
+        credentials = encrypt_credentials(settings, secrets)
     name = name.strip()
     existing = await session.scalar(
         select(Source.id).where(
@@ -121,6 +165,7 @@ async def create_source(
         name=name,
         collection_id=collection_id,
         config=config,
+        credentials=credentials,
         schedule=schedule,
         status=SourceStatus.ACTIVE,
     )
@@ -138,6 +183,7 @@ async def update_source(
     schedule: str | None = None,
     schedule_set: bool = False,
     status: SourceStatus | None = None,
+    settings: Settings | None = None,
 ) -> Source:
     source = await session.get(Source, source_id)
     if source is None:
@@ -156,7 +202,22 @@ async def update_source(
         source.name = name
     if config is not None:
         merged = {**source.config, **config}
+        # Un secret writeOnly déjà chiffré (credentials présents) satisfait le
+        # `required` même s'il n'est plus dans la config en clair.
+        placeholders: dict[str, str] = {}
+        if source.credentials is not None:
+            for field in _secret_fields(source.connector_slug):
+                if not merged.get(field):
+                    placeholders[field] = merged.get(field) or ""
+                    merged[field] = "__present__"
         _validate_config(source.connector_slug, merged)
+        for field in placeholders:
+            merged.pop(field, None)
+        merged, secrets = _extract_secrets(source.connector_slug, merged)
+        if secrets:
+            if settings is None:
+                raise SourceConfigError("Chiffrement indisponible pour ce connecteur.")
+            source.credentials = encrypt_credentials(settings, secrets)
         source.config = merged
     if schedule_set:
         source.schedule = schedule
@@ -211,9 +272,12 @@ async def _remove_orphan_documents(
 
 
 def _runtime_config(source: Source, settings: Settings) -> dict[str, Any]:
-    """Config enrichie pour l'exécution du connecteur (source_id, credentials)."""
+    """Config enrichie pour l'exécution du connecteur (source_id, credentials,
+    bornes issues des Settings pour le crawler)."""
     config = dict(source.config)
     config["_source_id"] = str(source.id)
+    config["_crawler_max_pages"] = settings.crawler_max_pages
+    config["_crawler_fetch_timeout_s"] = settings.crawler_fetch_timeout_s
     if source.credentials is not None:
         config["_credentials"] = decrypt_credentials(settings, source.credentials)
     return config
@@ -421,6 +485,22 @@ def cursor_summary(source: Source) -> str | None:
         from helixrag_core.connectors.gdrive import GDriveConnector
 
         return GDriveConnector.cursor_summary(source.cursor)
+    if source.connector_slug == "crawler":
+        from helixrag_core.connectors.crawler import CrawlerConnector
+
+        return CrawlerConnector.cursor_summary(source.cursor)
+    if source.connector_slug == "rss":
+        from helixrag_core.connectors.rss import RSSConnector
+
+        return RSSConnector.cursor_summary(source.cursor)
+    if source.connector_slug == "sharepoint":
+        from helixrag_core.connectors.sharepoint import SharePointConnector
+
+        return SharePointConnector.cursor_summary(source.cursor)
+    if source.connector_slug == "confluence":
+        from helixrag_core.connectors.confluence import ConfluenceConnector
+
+        return ConfluenceConnector.cursor_summary(source.cursor)
     from helixrag_core.connectors.folder import FolderConnector
 
     if source.connector_slug == FolderConnector.slug:

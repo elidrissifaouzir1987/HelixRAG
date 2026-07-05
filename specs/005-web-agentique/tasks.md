@@ -19,15 +19,15 @@
 
 ## Phase 3 : US2 — Crawler & RSS
 
-- [ ] T009 connectors/crawler.py (R3 : BFS borné, robotparser, dédup URL canonique, delta hash contenu, contenu trafilatura → document .md, suppression → localisation retirée) + tests sur serveur HTTP local éphémère (fixtures 3 pages + robots.txt)
-- [ ] T010 [P] connectors/rss.py (feedparser, delta seen_ids borné, entrée → document .md avec lien) + tests flux local
-- [ ] T011 [US2] Vérification live locale : SC-004 (3 pages/1 interdite/idempotence) + SC-005 (RSS +1 entrée)
+- [X] T009 connectors/crawler.py (R3 : BFS borné, robotparser, dédup URL canonique, delta hash contenu, contenu trafilatura → document .md, suppression → localisation retirée) + tests sur serveur HTTP local éphémère (fixtures 3 pages + robots.txt)
+- [X] T010 [P] connectors/rss.py (feedparser, delta seen_ids borné, entrée → document .md avec lien) + tests flux local
+- [X] T011 [US2] Vérification live locale : SC-004 (3 pages/1 interdite/idempotence) + SC-005 (RSS +1 entrée)
 
 ## Phase 4 : US3 — SharePoint & Confluence
 
-- [ ] T012 connectors/sharepoint.py (msal client credentials, Graph delta drives, download → pipeline normal, secrets Fernet) + tests 100 % mockés (découverte/delta/erreurs 401/secret jamais loggé)
-- [ ] T013 [P] connectors/confluence.py (Cloud v2, pages d'espace, storage → texte structuré titres/sections, delta versions) + tests mockés
-- [ ] T014 [US3] SC-006 : suites mock complètes vertes ; live différé (comptes) — note au rapport
+- [X] T012 connectors/sharepoint.py (msal client credentials, Graph delta drives, download → pipeline normal, secrets Fernet) + tests 100 % mockés (découverte/delta/erreurs 401/secret jamais loggé)
+- [X] T013 [P] connectors/confluence.py (Cloud v2, pages d'espace, storage → texte structuré titres/sections, delta versions) + tests mockés
+- [X] T014 [US3] SC-006 : suites mock complètes vertes ; live différé (comptes) — note au rapport
 
 ## Phase 5 : Polish
 

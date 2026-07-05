@@ -263,6 +263,8 @@ class ConversationPatchIn(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     model_id: str | None = Field(default=None, min_length=1, max_length=80)
     scope_collection_ids: list[uuid.UUID] | None = None
+    # Interrupteur web PAR conversation (005) — défaut inchangé si None.
+    web_enabled: bool | None = None
 
 
 class ConversationOut(BaseModel):
@@ -275,21 +277,30 @@ class ConversationOut(BaseModel):
     # Au moins une collection du scope a été supprimée (T020) — le périmètre a
     # rétréci silencieusement (les ids morts sont ignorés par retrieve).
     scope_stale: bool = False
+    # Recherche web activée pour cette conversation (005, défaut false).
+    web_enabled: bool = False
 
 
 class CitationOut(BaseModel):
     rank: int
-    chunk_id: uuid.UUID
-    document_id: uuid.UUID
+    # Origine (005, R2) : "internal" (corpus) ou "web" (page). chunk_id/document_id
+    # sont null pour une citation web ; url/web_title/site le sont pour l'interne.
+    origin: str = "internal"
+    chunk_id: uuid.UUID | None = None
+    document_id: uuid.UUID | None = None
     document_title: str
     doc_type: str
     snippet: str
-    section_path: list[str]
-    page: int | None
-    t0: float | None
-    t1: float | None
+    section_path: list[str] = Field(default_factory=list)
+    page: int | None = None
+    t0: float | None = None
+    t1: float | None = None
     version_no: int
     was_cited: bool
+    # Champs web (renseignés uniquement pour origin=web).
+    url: str | None = None
+    web_title: str | None = None
+    site: str | None = None
 
 
 class MessageOut(BaseModel):
@@ -310,6 +321,9 @@ class PostMessageIn(BaseModel):
     # Mode recherche approfondie (004, FR-009) : plan d'étapes + synthèse citée.
     # Incompatible avec le duel (409 deep_search_duel_conflict).
     deep_search: bool = False
+    # « Étendre au web » (005, FR-002) : force la recherche web pour ce message même
+    # si la confiance interne suffit. 409 web_unavailable si aucun provider configuré.
+    force_web: bool = False
 
 
 class DuelChooseIn(BaseModel):
@@ -341,6 +355,32 @@ class ProviderPutIn(BaseModel):
 
 class ProviderVerifyOut(BaseModel):
     status: str
+
+
+# ── Réglages web (005) ───────────────────────────────────────────────────────
+
+
+class WebSettingsOut(BaseModel):
+    """Réglage web expurgé (la clé Brave n'est jamais relue — has_brave_key seul)."""
+
+    provider: str  # "none" | "searxng" | "brave"
+    searxng_url: str | None = None
+    has_brave_key: bool
+    confidence_threshold: float
+    max_results: int
+
+
+class WebSettingsPutIn(BaseModel):
+    provider: str = Field(pattern="^(none|searxng|brave)$")
+    searxng_url: str | None = Field(default=None, max_length=1024)
+    # Write-only (Fernet, provider "brave" dans llm_credentials) — jamais relue.
+    brave_api_key: str | None = Field(default=None, min_length=1, max_length=4096)
+
+
+class WebSettingsTestOut(BaseModel):
+    ok: bool
+    results: int
+    provider: str
 
 
 class TranscriptSegmentApiOut(BaseModel):

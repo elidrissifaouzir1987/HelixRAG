@@ -5,6 +5,7 @@ import {
   ChatIcon,
   ChevronsUpDownIcon,
   FolderIcon,
+  GlobeIcon,
   GraphIcon,
   LibraryIcon,
   PlugIcon,
@@ -182,6 +183,22 @@ export function AppShell() {
                   >
                     <SettingsIcon className="shrink-0" />
                     {strings.nav.settings}
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="/settings/web"
+                    className={({ isActive }) =>
+                      cn(
+                        navItemBase,
+                        isActive
+                          ? 'bg-accent-soft text-accent'
+                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                      )
+                    }
+                  >
+                    <GlobeIcon className="shrink-0" />
+                    {strings.nav.webSettings}
                   </NavLink>
                 </li>
               </ul>

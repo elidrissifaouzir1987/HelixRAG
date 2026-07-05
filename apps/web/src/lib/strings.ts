@@ -52,7 +52,8 @@ export const strings = {
     connectors: 'Connecteurs',
     collections: 'Collections',
     users: 'Utilisateurs',
-    settings: 'Réglages',
+    settings: 'Fournisseurs',
+    webSettings: 'Recherche web',
   },
 
   roles: {
@@ -469,9 +470,44 @@ export const strings = {
     providedNotCited: 'Fournie, non citée',
     openDocument: 'Ouvrir le document',
     citationBadgeLabel: (rank: number) => `Source ${rank}`,
+    webCitationBadgeLabel: (rank: number) => `Source web ${rank}`,
     rankLabel: (rank: number) => `[${rank}]`,
     pageAnchor: (page: number) => `Page ${page}`,
     sectionAnchor: (path: string) => path,
+
+    // Sections du panneau sources (005-web-agentique)
+    sourcesSectionCorpus: 'Corpus',
+    sourcesSectionWeb: 'Web',
+    openWebPage: 'Ouvrir la page',
+    // Lien externe web : annoncé « (nouvel onglet) » aux lecteurs d'écran (a11y).
+    newTab: '(nouvel onglet)',
+    openWebPageLabel: (title: string) => `Ouvrir « ${title} » dans un nouvel onglet`,
+
+    // Interrupteur web dans l'en-tête (005-web-agentique)
+    webToggleLabel: 'Recherche web',
+    webToggleTooltip: 'Autorise la recherche Internet pour cette conversation',
+    webToggleOn: 'Recherche web activée',
+    webToggleOff: 'Recherche web désactivée',
+    webEnabledBadge: 'Web',
+    webEnabledToast: 'Recherche web activée pour cette conversation',
+    webDisabledToast: 'Recherche web désactivée',
+
+    // Indicateur de recherche web dans le fil (événement web_search)
+    webSearchTitle: 'Recherche web',
+    webSearching: 'Recherche web en cours…',
+    webSearchQueries: 'Requêtes',
+    webSearchDone: (n: number) =>
+      n === 0 ? 'Aucun résultat web' : n === 1 ? '1 résultat web' : `${n} résultats web`,
+    webSearchUnavailable:
+      'Recherche web indisponible : réponse basée sur le corpus seul.',
+
+    // Bouton « Étendre au web » (US1, force_web)
+    extendToWeb: 'Étendre au web',
+    extendToWebHint:
+      'Rejoue votre question en complétant le corpus par une recherche Internet.',
+    extendToWebUnavailable:
+      'La recherche web n’est pas configurée. Demandez à votre administrateur de l’activer dans les réglages.',
+    extendToWebSettingsLink: 'Ouvrir les réglages',
 
     // Sélecteur de modèle
     modelLabel: 'Modèle',
@@ -515,6 +551,8 @@ export const strings = {
       invalid_key: 'La clé du fournisseur est invalide ou expirée.',
       deep_search_duel_conflict:
         'La recherche approfondie et le duel de modèles ne peuvent pas être combinés.',
+      web_unavailable:
+        'La recherche web n’est pas configurée ou n’est pas activée pour cette conversation.',
     } as Record<string, string>,
   },
 
@@ -583,6 +621,55 @@ export const strings = {
       `Supprimer la clé « ${name} » ? Les modèles de ce fournisseur redeviendront indisponibles.`,
     removed: 'Clé supprimée',
     forbidden: 'Seuls les administrateurs peuvent gérer les fournisseurs.',
+  },
+
+  webSettings: {
+    title: 'Recherche web',
+    description:
+      'Complétez le corpus par Internet quand une réponse manque. La fonction est désactivée par défaut, et activable conversation par conversation.',
+    loadError: 'Impossible de charger les réglages de recherche web',
+
+    // Fournisseur
+    providerLabel: 'Fournisseur',
+    providerHint:
+      'SearXNG (auto-hébergeable) ou Brave Search (clé). « Aucun » désactive la recherche web pour toute la plateforme.',
+    providerNames: {
+      none: 'Aucun',
+      searxng: 'SearXNG',
+      brave: 'Brave Search',
+    } as Record<string, string>,
+
+    // Champs spécifiques
+    searxngUrlLabel: 'URL de l’instance SearXNG',
+    searxngUrlHint: 'URL d’une instance SearXNG de confiance (auto-hébergée ou publique).',
+    searxngUrlPlaceholder: 'https://searxng.example',
+    braveKeyLabel: 'Clé API Brave',
+    braveKeyHint: 'Chiffrée et jamais réaffichée : saisissez une nouvelle clé pour la remplacer.',
+    braveKeyPlaceholderSet: 'Clé configurée — saisissez une nouvelle clé pour la remplacer',
+    braveKeyPlaceholderEmpty: 'Collez la clé Brave Search…',
+
+    // Seuil de bascule
+    thresholdLabel: 'Seuil de bascule',
+    thresholdHint:
+      'Sous ce score de pertinence du corpus, la recherche web se déclenche (si activée pour la conversation). Plus bas = web plus rare.',
+    thresholdValue: (v: number) => v.toFixed(2).replace('.', ','),
+    maxResultsLabel: 'Résultats web maximum',
+    maxResultsHint: 'Nombre de pages web lues et fusionnées par réponse.',
+
+    // Actions
+    save: 'Enregistrer',
+    saved: 'Réglages enregistrés',
+    test: 'Tester',
+    testing: 'Test en cours…',
+    testSuccess: (n: number) =>
+      n === 0
+        ? 'Recherche de test réussie, aucun résultat renvoyé.'
+        : n === 1
+          ? 'Recherche de test réussie : 1 résultat.'
+          : `Recherche de test réussie : ${n} résultats.`,
+    testFailure: 'La recherche de test a échoué. Vérifiez le fournisseur et ses paramètres.',
+    testNoProvider: 'Sélectionnez et enregistrez un fournisseur avant de tester.',
+    forbidden: 'Seuls les administrateurs peuvent gérer la recherche web.',
   },
 
   graph: {

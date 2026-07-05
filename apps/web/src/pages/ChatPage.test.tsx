@@ -12,9 +12,11 @@ import type { ChatStreamHandlers } from '../lib/types';
 import {
   citationCited,
   citationUncited,
+  citationWeb,
   collectionA,
   collectionB,
   conversationA,
+  conversationWeb,
   messageAssistant,
   messageUser,
   models,
@@ -527,5 +529,147 @@ describe('ChatPage', () => {
     await user.click(screen.getByRole('button', { name: t.deepSearchOff }));
     // Le déclencheur du duel devient indisponible.
     expect(screen.getByRole('button', { name: t.duelLabel })).toBeDisabled();
+  });
+
+  /* --------------------------------------------------------------- */
+  /* 005-web-agentique — interrupteur web, flux web_search, citations  */
+  /* --------------------------------------------------------------- */
+
+  it('l’interrupteur « Web » (défaut off) déclenche PATCH web_enabled', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    // Le switch est présent, off par défaut (aria-checked=false).
+    const toggle = screen.getByRole('switch', { name: t.webToggleOff });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+
+    await user.click(toggle);
+    await waitFor(() =>
+      expect(api.updateConversation).toHaveBeenCalledWith('conv-1', { web_enabled: true }),
+    );
+    // Le badge « Web » de l'en-tête apparaît une fois activé.
+    expect(await screen.findByText(t.webEnabledBadge)).toBeInTheDocument();
+  });
+
+  it('un événement web_search affiche l’indicateur (requêtes puis N résultats)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationWeb]);
+    const stream = installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Actualité hors corpus');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    // 1) searching : « Recherche web en cours… » + requêtes.
+    act(() => {
+      stream.handlers.onWebSearch?.({ status: 'searching', queries: ['actualité IA 2026'] });
+    });
+    expect(await screen.findByText(t.webSearching)).toBeInTheDocument();
+    expect(screen.getByText('actualité IA 2026')).toBeInTheDocument();
+
+    // 2) done : « 2 résultats web ».
+    act(() => {
+      stream.handlers.onWebSearch?.({ status: 'done', queries: ['actualité IA 2026'], results: 2 });
+    });
+    expect(await screen.findByText(t.webSearchDone(2))).toBeInTheDocument();
+  });
+
+  it('web_search unavailable affiche la note discrète (corpus seul)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationWeb]);
+    const stream = installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Question');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    act(() => {
+      stream.handlers.onWebSearch?.({ status: 'unavailable', queries: [] });
+    });
+    expect(await screen.findByText(t.webSearchUnavailable)).toBeInTheDocument();
+  });
+
+  it('le panneau sources se scinde en « Corpus » et « Web » avec liens externes', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationWeb]);
+    const stream = installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Question');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    // Citations mixtes : une interne + une web.
+    act(() => {
+      stream.handlers.onCitations?.({ passages: [citationCited, citationWeb] });
+    });
+
+    const sourcesPanel = screen.getByRole('complementary', { name: t.sourcesLabel });
+    // Sections distinctes.
+    expect(within(sourcesPanel).getByRole('region', { name: t.sourcesSectionCorpus })).toBeTruthy();
+    const webSection = within(sourcesPanel).getByRole('region', { name: t.sourcesSectionWeb });
+    // Le lien externe pointe l'URL, s'ouvre dans un nouvel onglet, rel=noopener.
+    const link = within(webSection).getByRole('link', {
+      name: t.openWebPageLabel(citationWeb.web_title as string),
+    });
+    expect(link).toHaveAttribute('href', citationWeb.url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    // Le domaine du site est affiché.
+    expect(within(webSection).getByText(citationWeb.site as string)).toBeInTheDocument();
+  });
+
+  it('« Étendre au web » rejoue le message avec force_web', async () => {
+    // Réponse persistée SANS aucune source interne (candidate à l'extension web).
+    const noSourceAnswer = {
+      ...messageAssistant,
+      content: 'Je ne trouve pas cette information dans votre corpus.',
+      citations: [],
+      suggestions: undefined,
+    };
+    vi.mocked(api.listConversations).mockResolvedValue([conversationWeb]);
+    vi.mocked(api.listMessages).mockResolvedValue([messageUser, noSourceAnswer]);
+    installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    const extendButton = await screen.findByRole('button', { name: t.extendToWeb });
+    await user.click(extendButton);
+
+    await waitFor(() => {
+      const lastCall = (streamChat as unknown as Mock).mock.calls.at(-1);
+      const body = (lastCall?.[1] as { body?: { force_web?: boolean; content?: string } }).body;
+      expect(body?.force_web).toBe(true);
+      expect(body?.content).toBe(messageUser.content);
+    });
+  });
+
+  it('un 409 web_unavailable affiche un toast explicatif (réglages/admin)', async () => {
+    const noSourceAnswer = {
+      ...messageAssistant,
+      content: 'Aucune source.',
+      citations: [],
+      suggestions: undefined,
+    };
+    vi.mocked(api.listConversations).mockResolvedValue([conversationWeb]);
+    vi.mocked(api.listMessages).mockResolvedValue([messageUser, noSourceAnswer]);
+    vi.mocked(streamChat).mockImplementation(async (_path, opts) => {
+      opts.onError?.({ code: 'web_unavailable', message: t.errors.web_unavailable });
+    });
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.click(await screen.findByRole('button', { name: t.extendToWeb }));
+
+    expect(await screen.findByText(t.extendToWebUnavailable)).toBeInTheDocument();
   });
 });

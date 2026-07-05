@@ -19,6 +19,7 @@ import type {
   TimelineOut,
   TranscriptOut,
   UserOut,
+  WebSettingsOut,
 } from '../lib/types';
 
 export const adminUser: UserOut = {
@@ -326,6 +327,32 @@ export const citationUncited: CitationOut = {
   was_cited: false,
 };
 
+/** Citation web (005-web-agentique) : origin web, url/site/web_title, chunk_id null. */
+export const citationWeb: CitationOut = {
+  rank: 3,
+  chunk_id: null,
+  document_id: 'web-1',
+  document_title: 'Nouveautés IA 2026 — Exemple',
+  doc_type: 'text',
+  snippet: 'Les modèles agentiques dominent les déploiements d’entreprise en 2026.',
+  section_path: [],
+  page: null,
+  t0: null,
+  t1: null,
+  version_no: 0,
+  was_cited: true,
+  origin: 'web',
+  url: 'https://blog.example.com/ia-2026',
+  web_title: 'Nouveautés IA 2026 — Exemple',
+  site: 'blog.example.com',
+};
+
+/** Conversation avec la recherche web activée (interrupteur ON). */
+export const conversationWeb: ConversationOut = {
+  ...conversationA,
+  web_enabled: true,
+};
+
 export const messageUser: MessageOut = {
   id: 'm-1',
   position: 0,
@@ -363,6 +390,24 @@ export const providers: ProviderOut[] = [
     base_url: 'https://endpoint.example/v1',
   },
 ];
+
+/** Réglages recherche web (005-web-agentique) : SearXNG configuré, seuil par défaut. */
+export const webSettings: WebSettingsOut = {
+  provider: 'searxng',
+  searxng_url: 'https://searxng.example',
+  has_brave_key: false,
+  confidence_threshold: 0.15,
+  max_results: 5,
+};
+
+/** Réglages web désactivés (fournisseur « none »). */
+export const webSettingsNone: WebSettingsOut = {
+  provider: 'none',
+  searxng_url: null,
+  has_brave_key: false,
+  confidence_threshold: 0.15,
+  max_results: 5,
+};
 
 /** Transcript audio/vidéo (US4 viewer). */
 export const transcript: TranscriptOut = {

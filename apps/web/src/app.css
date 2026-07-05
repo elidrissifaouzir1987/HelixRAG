@@ -29,6 +29,9 @@
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);
   --color-on-danger: var(--on-danger);
+  --color-web: var(--web);
+  --color-web-soft: var(--web-soft);
+  --color-on-web: var(--on-web);
   --color-ring: var(--ring);
 
   /* Typographie */
