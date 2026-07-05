@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ForceGraphMethods, NodeObject } from 'react-force-graph-2d';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { GraphEdge, GraphNode, GraphOut } from '../../lib/types';
@@ -11,14 +11,17 @@ import {
 } from './graphTheme';
 
 /**
- * Rendu canvas du graphe (react-force-graph-2d). Isolé dans son propre module :
- * la page le charge en import dynamique (React.lazy) pour que d3-force + le moteur
- * de rendu ne pèsent pas sur le bundle initial (chunk séparé ~140 kB gzip).
+ * Rendu canvas du graphe — direction « constellation vivante » :
  *
- * - Nœuds entités : disques colorés par type, taille ∝ degré.
- * - Nœuds documents : carrés (forme distincte), teinte sobre.
- * - Arêtes typées : « contredit » en rouge, le reste discret.
- * - Zoom/déplacement natifs du composant ; recentrage exposé via `focusNodeId`.
+ * - le layout se pose, puis chaque nœud DÉRIVE doucement autour de sa position
+ *   (force sinusoïdale perpétuelle, coupée si prefers-reduced-motion) ;
+ * - chaque nœud porte un halo de sa propre couleur (profondeur sans coût) ;
+ * - survol = « spotlight » : le nœud et ses voisins restent allumés, le reste
+ *   s'estompe — la structure se lit d'un geste ;
+ * - étiquettes : sélection toujours, hubs au zoom moyen, tout au zoom fort.
+ *
+ * Chargé en React.lazy (chunk séparé) ; budget 60 fps à ~350 nœuds tenu en
+ * évitant shadowBlur de masse (halo = second disque translucide, pas d'ombre).
  */
 
 type ForceNode = NodeObject<GraphNode>;
@@ -31,6 +34,21 @@ interface GraphCanvasProps {
   selectedNodeId?: string | null;
 }
 
+/** Phase stable par nœud (dérive désynchronisée, déterministe par id). */
+function phaseOf(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return (h % 628) / 100; // [0 ; 2π[
+}
+
+/** Ajoute un canal alpha à une couleur oklch()/rgb() de token. */
+function withAlpha(color: string, alpha: number): string {
+  if (color.endsWith(')') && !color.includes('/')) {
+    return `${color.slice(0, -1)} / ${alpha})`;
+  }
+  return color;
+}
+
 export default function GraphCanvas({
   data,
   onNodeClick,
@@ -41,10 +59,17 @@ export default function GraphCanvas({
   const graphRef = useRef<ForceGraphMethods<GraphNode, GraphEdge> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [palette, setPalette] = useState<GraphPalette>(() => resolveGraphPalette());
+  const hoverRef = useRef<string | null>(null);
+  const hasZoomedRef = useRef(false);
 
-  // Recalcule la palette à chaque bascule de thème : le thème est piloté par
-  // l'attribut data-theme sur <html> (pas de store réactif), on l'observe donc
-  // pour resynchroniser les couleurs canvas avec les variables CSS calculées.
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  );
+
+  // Palette resynchronisée à chaque bascule de thème (data-theme sur <html>).
   useEffect(() => {
     const observer = new MutationObserver(() => setPalette(resolveGraphPalette()));
     observer.observe(document.documentElement, {
@@ -66,14 +91,34 @@ export default function GraphCanvas({
     return () => observer.disconnect();
   }, []);
 
-  // force-graph mute l'objet graphData (positions x/y) : on lui passe une copie
-  // stable dérivée des données, ré-instanciée seulement quand les données changent.
+  // force-graph mute l'objet graphData (positions x/y) : copie stable.
   const graphData = useMemo(
     () => ({
       nodes: data.nodes.map((node) => ({ ...node })),
       links: data.edges.map((edge) => ({ ...edge })),
     }),
     [data],
+  );
+
+  // Adjacence pour le spotlight de survol (nœud → voisins directs).
+  const neighbors = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const edge of data.edges) {
+      if (!map.has(edge.src)) map.set(edge.src, new Set());
+      if (!map.has(edge.dst)) map.set(edge.dst, new Set());
+      map.get(edge.src)!.add(edge.dst);
+      map.get(edge.dst)!.add(edge.src);
+    }
+    return map;
+  }, [data.edges]);
+
+  const inSpotlight = useCallback(
+    (id: string): boolean => {
+      const hover = hoverRef.current;
+      if (!hover) return true; // pas de survol : tout le monde est allumé
+      return id === hover || (neighbors.get(hover)?.has(id) ?? false);
+    },
+    [neighbors],
   );
 
   // Recentrage « Carte » : déplacement + léger zoom sur le nœud demandé.
@@ -90,20 +135,33 @@ export default function GraphCanvas({
     }
   }, [focusNodeId, graphData]);
 
-  // Seuil « hub » : ~10 % des nœuds les plus connectés portent leur étiquette
-  // dès le zoom moyen (les autres au zoom fort ou à la sélection).
-  const hasZoomedRef = useRef(false);
-
-  // Écartement : répulsion plus forte et liens plus longs que les défauts —
-  // indispensable à 300+ nœuds pour sortir du « hairball ».
+  // Forces : écartement (anti-hairball) + DÉRIVE perpétuelle (constellation).
   useEffect(() => {
     const fg = graphRef.current;
     if (!fg) return;
     fg.d3Force('charge')?.strength(-120);
     fg.d3Force('link')?.distance(50);
+
+    if (!reducedMotion) {
+      // Force sinusoïdale minuscule, indépendante d'alpha : une fois le layout
+      // posé (les autres forces s'éteignent avec alpha), elle seule subsiste et
+      // fait « flotter » les nœuds autour de leur position d'équilibre.
+      let t = 0;
+      const float = () => {
+        t += 0.016;
+        for (const node of graphData.nodes as ForceNode[]) {
+          const phase = phaseOf(node.id);
+          node.vx = (node.vx ?? 0) + Math.sin(t * 0.9 + phase) * 0.012;
+          node.vy = (node.vy ?? 0) + Math.cos(t * 0.7 + phase * 1.3) * 0.012;
+        }
+      };
+      float.initialize = () => undefined;
+      fg.d3Force('float', float as never);
+    }
+
     hasZoomedRef.current = false;
     fg.d3ReheatSimulation?.();
-  }, [graphData]);
+  }, [graphData, reducedMotion]);
 
   const labelDegreeThreshold = useMemo(() => {
     const degrees = graphData.nodes.map((n) => n.degree).sort((a, b) => b - a);
@@ -113,12 +171,29 @@ export default function GraphCanvas({
 
   return (
     <div ref={containerRef} className="relative h-full w-full">
+      {/* Vignette d'ambiance : légère lueur accent au centre, s'efface aux bords. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklab, var(--accent) 5%, transparent), transparent 70%)',
+        }}
+      />
       {size.width > 0 && (
         <ForceGraph2D<GraphNode, GraphEdge>
           ref={graphRef}
           graphData={graphData}
-          onEngineStop={() => hasZoomedRef.current || (hasZoomedRef.current = true, graphRef.current?.zoomToFit(400, 40))}
-          d3VelocityDecay={0.3}
+          onEngineStop={() => {
+            if (!hasZoomedRef.current) {
+              hasZoomedRef.current = true;
+              graphRef.current?.zoomToFit(400, 40);
+            }
+          }}
+          // alphaMin=0 : la simulation ne s'arrête jamais — les forces de layout
+          // s'éteignent d'elles-mêmes (alpha→0) et seule la dérive subsiste.
+          d3AlphaMin={reducedMotion ? 0.001 : 0}
+          d3VelocityDecay={0.35}
           width={size.width}
           height={size.height}
           backgroundColor="transparent"
@@ -129,48 +204,81 @@ export default function GraphCanvas({
           }}
           nodeLabel={(node) => node.label}
           onNodeClick={(node) => onNodeClick(node as GraphNode)}
+          onNodeHover={(node) => {
+            hoverRef.current = node ? String(node.id) : null;
+            const el = containerRef.current;
+            if (el) el.style.cursor = node ? 'pointer' : '';
+          }}
           nodeCanvasObject={(node, ctx, globalScale) => {
             const n = node as ForceNode;
             const radius = nodeRadius(n.degree);
             const color = nodeColor(n, palette);
             const isSelected = selectedNodeId === n.id;
+            const lit = inSpotlight(n.id) || isSelected;
             const x = n.x ?? 0;
             const y = n.y ?? 0;
 
             ctx.save();
-            ctx.fillStyle = color;
-            ctx.strokeStyle = palette.label;
-            ctx.lineWidth = isSelected ? 2 / globalScale : 0;
+            // Spotlight : hors du voisinage survolé, tout s'estompe.
+            ctx.globalAlpha = lit ? 1 : 0.1;
 
-            if (n.kind === 'document') {
-              // Documents : carré (forme distincte des entités rondes).
-              const s = radius * 1.7;
+            // Halo : second disque translucide de la couleur du nœud — la
+            // profondeur « lumineuse » sans le coût de shadowBlur en masse.
+            if (lit) {
+              ctx.fillStyle = withAlpha(color, isSelected ? 0.4 : 0.22);
               ctx.beginPath();
-              ctx.rect(x - s / 2, y - s / 2, s, s);
+              ctx.arc(x, y, radius * 1.9, 0, 2 * Math.PI);
               ctx.fill();
-              if (isSelected) ctx.stroke();
+            }
+
+            ctx.fillStyle = color;
+            if (n.kind === 'document') {
+              // Documents : carré arrondi (forme distincte des entités rondes).
+              const s = radius * 1.6;
+              ctx.beginPath();
+              if (typeof ctx.roundRect === 'function') {
+                ctx.roundRect(x - s / 2, y - s / 2, s, s, s * 0.3);
+              } else {
+                ctx.rect(x - s / 2, y - s / 2, s, s);
+              }
+              ctx.fill();
             } else {
               ctx.beginPath();
               ctx.arc(x, y, radius, 0, 2 * Math.PI);
               ctx.fill();
-              if (isSelected) ctx.stroke();
+              // Cœur éclairci : petite brillance qui donne du volume au disque.
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+              ctx.beginPath();
+              ctx.arc(x - radius * 0.28, y - radius * 0.3, radius * 0.42, 0, 2 * Math.PI);
+              ctx.fill();
             }
 
-            // Étiquettes : le hairball vient de « tout étiqueter » — on n'affiche
-            // que la sélection, les hubs (au zoom moyen) puis tout au zoom fort.
+            if (isSelected) {
+              ctx.strokeStyle = palette.label;
+              ctx.lineWidth = 1.6 / globalScale;
+              ctx.beginPath();
+              ctx.arc(x, y, radius + 2.5 / globalScale, 0, 2 * Math.PI);
+              ctx.stroke();
+            }
+
+            // Étiquettes : sélection/survol toujours, hubs au zoom moyen,
+            // tout au zoom fort — jamais sur un nœud estompé.
+            const isHovered = hoverRef.current === n.id;
             const isHub = n.degree >= labelDegreeThreshold;
             const showLabel =
-              isSelected || globalScale >= 3 || (isHub && globalScale >= 1.1);
+              lit &&
+              (isSelected ||
+                isHovered ||
+                globalScale >= 3 ||
+                (isHub && globalScale >= 1.1) ||
+                (hoverRef.current !== null && globalScale >= 1.4));
             if (showLabel) {
               const fontSize = Math.max(2.5, 11 / globalScale);
               const text = n.label.length > 34 ? `${n.label.slice(0, 33)}…` : n.label;
-              ctx.font = `${isSelected ? '600 ' : ''}${fontSize}px Inter, sans-serif`;
+              ctx.font = `${isSelected || isHovered ? '600 ' : ''}${fontSize}px Inter, sans-serif`;
               const width = ctx.measureText(text).width;
-              // Cartouche translucide : le texte reste lisible sur les arêtes.
               ctx.fillStyle = palette.labelHalo;
-              ctx.fillRect(
-                x - width / 2 - 1.5, y + radius + 1, width + 3, fontSize + 2,
-              );
+              ctx.fillRect(x - width / 2 - 1.5, y + radius + 1, width + 3, fontSize + 2);
               ctx.fillStyle = palette.label;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'top';
@@ -183,16 +291,33 @@ export default function GraphCanvas({
             const radius = nodeRadius(n.degree);
             ctx.fillStyle = paintColor;
             ctx.beginPath();
-            ctx.arc(n.x ?? 0, n.y ?? 0, radius + 2, 0, 2 * Math.PI);
+            ctx.arc(n.x ?? 0, n.y ?? 0, radius + 3, 0, 2 * Math.PI);
             ctx.fill();
           }}
-          linkColor={(link) => edgeColor((link as GraphEdge).relation, palette)}
-          linkWidth={(link) =>
-            (link as GraphEdge).relation === 'contredit' ? 1.6 : 0.6}
+          linkColor={(link) => {
+            const edge = link as GraphEdge & { source?: unknown; target?: unknown };
+            const base = edgeColor(edge.relation, palette);
+            const hover = hoverRef.current;
+            if (!hover) return withAlpha(base, 0.5);
+            const srcId =
+              typeof edge.source === 'object' && edge.source
+                ? String((edge.source as ForceNode).id)
+                : String(edge.src);
+            const dstId =
+              typeof edge.target === 'object' && edge.target
+                ? String((edge.target as ForceNode).id)
+                : String(edge.dst);
+            const litEdge = srcId === hover || dstId === hover;
+            return withAlpha(base, litEdge ? 0.9 : 0.05);
+          }}
+          linkWidth={(link) => {
+            const edge = link as GraphEdge;
+            if (edge.relation === 'contredit') return 1.6;
+            return hoverRef.current ? 1.1 : 0.5;
+          }}
           linkLineDash={(link) =>
             (link as GraphEdge).relation === 'contredit' ? [3, 2] : null}
           linkLabel={(link) => (link as GraphEdge).relation}
-          cooldownTicks={100}
           minZoom={0.2}
           maxZoom={8}
         />
