@@ -21,6 +21,8 @@ jobs:
         run: uv run mypy
       - name: Pytest
         run: uv run pytest
+      - name: Éval RAG structurelle (déterministe)
+        run: uv run python eval/run_eval.py --structural
       - name: Alembic offline compile
         working-directory: apps/api
         run: uv run alembic upgrade head --sql > /dev/null

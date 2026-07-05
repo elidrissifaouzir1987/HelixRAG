@@ -23,7 +23,7 @@ from helixrag_core.connectors.upload import get_or_create_upload_source
 from helixrag_core.demo import COLLECTION_NAME, generate_demo_files
 from helixrag_core.models.collection import Collection
 from helixrag_core.models.document import Document, DocumentStatus
-from helixrag_core.models.source import IngestJob
+from helixrag_core.models.source import IngestJob, JobStatus
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
@@ -80,11 +80,22 @@ async def seed_demo(
         )
     )
 
+    # Fenêtre re-seed : un 2e appel AVANT la fin de l'ingestion ne voit pas encore
+    # les Documents — on saute aussi les fichiers dont un job est en file/en cours.
+    in_flight_names = set(
+        await session.scalars(
+            select(IngestJob.filename).where(
+                IngestJob.collection_id == collection.id,
+                IngestJob.status.in_([JobStatus.PENDING, JobStatus.RUNNING]),
+            )
+        )
+    )
+
     created: list[IngestJob] = []
     for demo in files:
         content_hash = hashlib.sha256(demo.data).hexdigest()
-        if content_hash in existing_hashes:
-            continue  # déjà ingéré → pas de doublon (idempotence)
+        if content_hash in existing_hashes or demo.filename in in_flight_names:
+            continue  # déjà ingéré ou déjà en file → pas de doublon (idempotence)
         blob_key = await blob_store.put(demo.data)
         job = IngestJob(
             source_id=source.id,

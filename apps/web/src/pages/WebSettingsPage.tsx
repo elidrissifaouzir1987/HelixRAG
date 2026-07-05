@@ -45,7 +45,9 @@ function WebSettingsForm({ settings }: { settings: WebSettingsOut }) {
         searxng_url: provider === 'searxng' ? searxngUrl.trim() : null,
         ...(provider === 'brave' && braveKey.trim() ? { brave_api_key: braveKey.trim() } : {}),
         confidence_threshold: threshold,
-        max_results: maxResults,
+        // min/max HTML ne bloquent que les flèches : un champ vidé (NaN→0) ou
+        // une saisie manuelle hors bornes partirait telle quelle au PUT.
+        max_results: Math.min(20, Math.max(1, Math.round(maxResults) || 1)),
       }),
     onSuccess: () => {
       setBraveKey('');

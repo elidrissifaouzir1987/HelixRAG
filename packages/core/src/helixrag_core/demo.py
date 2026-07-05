@@ -322,15 +322,26 @@ def _wav_file() -> DemoFile:
 
 
 def generate_office_files() -> list[DemoFile]:
-    """Fichiers bureautiques + image + audio (dépendent des libs du groupe dev)."""
-    return [
-        _pdf_file(),
-        _docx_file(),
-        _pptx_file(),
-        _xlsx_file(),
-        _png_file(),
-        _wav_file(),
-    ]
+    """Fichiers bureautiques + image + audio (dépendent des libs du groupe dev).
+
+    Chaque générateur importe sa lib paresseusement : on saute individuellement
+    ceux dont la dépendance manque (image installée avec --no-dev) au lieu de
+    tout perdre sur le premier ImportError. _wav_file est stdlib, jamais sauté.
+    """
+    files: list[DemoFile] = []
+    for factory in (
+        _pdf_file,
+        _docx_file,
+        _pptx_file,
+        _xlsx_file,
+        _png_file,
+        _wav_file,
+    ):
+        try:
+            files.append(factory())
+        except ImportError:
+            continue
+    return files
 
 
 def generate_demo_files(*, include_binaries: bool = True) -> list[DemoFile]:
@@ -338,6 +349,11 @@ def generate_demo_files(*, include_binaries: bool = True) -> list[DemoFile]:
 
     `include_binaries=False` : renvoie seulement les familles PUR PYTHON (texte +
     code) — utile là où le service ML (bureautique/image/audio) n'est pas disponible.
+
+    Les générateurs binaires (reportlab/docx/pptx/openpyxl/Pillow) sont des
+    dépendances du groupe dev : dans une image produite avec `--no-dev`, on
+    dégrade silencieusement en texte+code (qui portent tout le contenu de
+    l'éval) plutôt que de faire échouer POST /demo/seed en ImportError.
     """
     files = _text_files() + _code_files()
     if include_binaries:

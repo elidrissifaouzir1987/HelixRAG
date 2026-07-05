@@ -283,9 +283,15 @@ async def compute_quality(
 
 
 async def _ml_reachable(ml: MLClientProtocol) -> bool:
-    """Sonde ML avec timeout court — ne lève JAMAIS (santé = booléen)."""
+    """Sonde ML avec timeout court — ne lève JAMAIS (santé = booléen).
+
+    wait_for : le client ML partage un httpx à timeout long (transcriptions) ;
+    sans borne ici, un ML joignable mais gelé bloquerait /admin/stats.
+    """
+    import asyncio
+
     try:
-        health = await ml.health()
+        health = await asyncio.wait_for(ml.health(), timeout=2.0)
         return str(getattr(health, "status", "")) == "ok"
     except Exception:
         return False

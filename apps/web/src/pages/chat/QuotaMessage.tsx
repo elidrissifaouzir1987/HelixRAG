@@ -26,6 +26,8 @@ function QuotaIcon() {
  * datée, et suggestion de passer sur un modèle local (gratuit, jamais bloqué).
  */
 export function QuotaMessage({ quota }: { quota: QuotaExceeded }) {
+  // resets_at non parseable → formatDate renvoie '' et « le  » resterait suspendu.
+  const resetsDate = formatDate(quota.resets_at);
   return (
     <div className="flex flex-col" role="alert">
       <span className="mb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
@@ -47,12 +49,12 @@ export function QuotaMessage({ quota }: { quota: QuotaExceeded }) {
             <dt className="text-text-muted">{t.spentLabel}</dt>
             <dd className="font-medium text-text-primary">{formatUsd(quota.spent_usd)}</dd>
           </div>
-          <div>
-            <dt className="text-text-muted">{t.resetsLabel}</dt>
-            <dd className="font-medium text-text-primary">
-              {t.resetsValue(formatDate(quota.resets_at))}
-            </dd>
-          </div>
+          {resetsDate ? (
+            <div>
+              <dt className="text-text-muted">{t.resetsLabel}</dt>
+              <dd className="font-medium text-text-primary">{t.resetsValue(resetsDate)}</dd>
+            </div>
+          ) : null}
         </dl>
 
         <p className="mt-3 border-t border-warning/25 pt-3 text-sm text-text-secondary">

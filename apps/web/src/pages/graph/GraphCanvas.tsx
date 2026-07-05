@@ -100,6 +100,12 @@ export default function GraphCanvas({
     [data],
   );
 
+  // Un refiltrage remplace les nœuds : un hover latché sur un id disparu
+  // estomperait tout le nouveau graphe jusqu'au prochain mouvement de souris.
+  useEffect(() => {
+    hoverRef.current = null;
+  }, [data]);
+
   // Adjacence pour le spotlight de survol (nœud → voisins directs).
   const neighbors = useMemo(() => {
     const map = new Map<string, Set<string>>();

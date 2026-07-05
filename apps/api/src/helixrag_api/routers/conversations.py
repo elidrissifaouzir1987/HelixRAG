@@ -516,15 +516,21 @@ async def _guarded_stream(
     force_web: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
-    if lock.locked():
-        raise GenerationInProgressError()
-    async with lock:
+    # Acquisition non bloquante : `locked()` puis `async with` laissait une
+    # fenêtre où deux requêtes simultanées se sérialisaient au lieu du 409.
+    try:
+        await asyncio.wait_for(lock.acquire(), timeout=0.001)
+    except TimeoutError:
+        raise GenerationInProgressError() from None
+    try:
         async for event in _stream_events(
             request, settings, conversation_id, user_id, question,
             regenerate=regenerate, duel_model_id=duel_model_id,
             deep_search=deep_search, force_web=force_web,
         ):
             yield event
+    finally:
+        lock.release()
 
 
 @router.post("/{conversation_id}/messages")
