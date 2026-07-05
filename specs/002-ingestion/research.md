@@ -77,6 +77,23 @@ Les choix de modèles/outils viennent de la Phase 0 (D2). Décisions résiduelle
 - **Rationale**: pas de secret plateforme embarqué (constitution I) ; delta natif de
   l'API Drive = SC-006 côté Drive.
 
+## R10 — docling s'exécute dans ml-inference (pas dans core)
+
+- **Decision**: docling dépend de torch (modèles layout/TableFormer) → il vit dans
+  `apps/ml-inference`, exposé par `POST /extract/document` (multipart) qui retourne
+  directement le **DocumentIR** JSON. `ml-inference` déclare `helixrag-core` en
+  dépendance de chemin (core est léger) et importe `helixrag_core.ir` — un seul schéma,
+  zéro drift. L'extracteur `office.py` de core devient un adaptateur MLClient ;
+  `FakeMLClient.extract_document` rejoue des IR enregistrés en fixtures.
+- **Rationale**: préserve R4 (workspace sans torch, `uv sync` léger, CI rapide) et
+  centralise TOUT le lourd (docling, whisper, BGE-M3, SigLIP, OCR) dans le seul
+  process GPU. Les tests unitaires du mapping utilisent des IR de référence committés,
+  générés une fois par le service réel ; l'extraction réelle est validée live
+  (quickstart) et en intégration.
+- **Alternatives considered**: docling dans packages/core (torch CPU ~2,4 Go dans le
+  workspace + téléchargement de modèles en CI — rejeté), extracteurs légers pymupdf
+  (perte tableaux/OCR/structure — rejeté).
+
 ## R9 — Estimation de tokens pour le chunking
 
 - **Decision**: heuristique `len(texte)/4` calibrée + bornes dures en caractères ;

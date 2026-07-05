@@ -70,6 +70,7 @@ collections (via `sources.collection_id`).
 | t0 / t1 | float? | timecodes secondes (audio/vidéo) |
 | lang | str(8)? | fr/en/None (R7) |
 | embedding | EmbeddingVector(1024) | BGE-M3 ; JSON sur SQLite (R2) |
+| image_embedding | EmbeddingVector(768)? | SigLIP, chunks image seulement (espace distinct, recherche visuelle 003+) |
 | tsv | SearchText | tsvector Postgres (trigger 0002) ; TEXT sur SQLite |
 | summary | str? | enrichissement optionnel |
 | hypothetical_questions | JSON? | idem |

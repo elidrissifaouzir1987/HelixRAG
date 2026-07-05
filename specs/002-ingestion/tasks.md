@@ -5,7 +5,7 @@
 
 ## Phase 1 : Setup
 
-- [ ] T001 Dépendances : ajouter à packages/core docling, tree-sitter(+language-pack), GitPython, google-api-python-client+auth, watchfiles, pgvector, lingua-language-detector, cryptography ; `uv sync` passe et reste raisonnable (torch exclu)
+- [ ] T001 Dépendances : ajouter à packages/core tree-sitter(+language-pack), GitPython, google-api-python-client+auth, watchfiles, pgvector, lingua-language-detector, cryptography ; docling va dans ml-inference (R10) ; `uv sync` passe et reste léger (torch exclu)
 - [ ] T002 [P] Scaffold apps/ml-inference : projet uv séparé (torch cu128 index PyTorch, faster-whisper, sentence-transformers, transformers, pyannote.audio optionnel), FastAPI /health, README d'installation (quickstart §Prérequis)
 - [ ] T003 [P] Fixtures synthétiques apps/api/tests/fixtures/ : générateur `make_fixtures.py` (pdf natif, pdf scanné, docx avec tableau+titres, pptx avec notes, xlsx, md, txt, png avec texte, wav 2 voix synthétiques, mp4 court, mini dépôt git) + fichiers committés petits
 

@@ -37,7 +37,16 @@ class Settings(BaseSettings):
     refresh_token_ttl_days: int = Field(default=7, ge=1)
     cookie_secure: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
-    redis_url: str | None = None
+    redis_url: str | None = None  # défini → JobQueue ARQ ; absent → LocalJobQueue (R1)
+
+    # ── Ingestion (002) ──
+    ml_inference_url: str = "http://127.0.0.1:8100"
+    blob_dir: str = "./data/blobs"
+    max_upload_mb: int = Field(default=500, ge=1)
+    ingest_concurrency: int = Field(default=2, ge=1)
+    # Chiffrement des credentials de sources (Drive…) ; requis seulement pour les
+    # connecteurs à secrets — validé à l'usage, pas au démarrage.
+    fernet_key: SecretStr | None = None
 
     @field_validator("database_url")
     @classmethod

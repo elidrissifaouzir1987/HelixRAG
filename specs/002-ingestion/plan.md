@@ -20,7 +20,8 @@ Drive), écrans Connecteurs/File/Bibliothèque. Tout fonctionne sans clé API.
 **séparé** (torch cu128 + modèles ~Go, hors workspace pour garder `uv sync` léger) ;
 TypeScript 5 / React (apps/web)
 
-**Primary Dependencies**: docling (PDF/Office + OCR + tableaux), faster-whisper,
+**Primary Dependencies**: docling (PDF/Office + OCR + tableaux — dans ml-inference,
+R10), faster-whisper,
 pyannote.audio (diarisation — modèles gated HF, téléchargement unique documenté, repli
 sans locuteurs), sentence-transformers (BGE-M3), transformers (SigLIP 2), ffmpeg
 (binaire système), tree-sitter + tree-sitter-language-pack, GitPython,

@@ -10,6 +10,7 @@ Modèles chargés paresseusement au premier appel, gardés en VRAM.
 | POST | `/embed/image` | multipart image | `{vector: float[], dim, model: "siglip2"}` |
 | POST | `/transcribe` | multipart audio WAV/MP3 + `{diarize: bool, language?: "fr"\|"en"}` | `{segments: [{t0, t1, text, speaker?}], language, duration, diarized: bool}` |
 | POST | `/ocr` | multipart image | `{text, boxes: [{text, bbox}]}` |
+| POST | `/extract/document` | multipart fichier (pdf/docx/pptx/xlsx) | **DocumentIR** JSON (`helixrag_core.ir`) — docling : structure, tableaux, OCR fallback (R10) |
 
 Erreurs : enveloppe R8. `503 model_unavailable` si un modèle requis ne peut pas se
 charger (ex. poids pyannote absents → `transcribe` répond `diarized: false` plutôt que
