@@ -64,7 +64,9 @@ class Settings(BaseSettings):
     # Passages retenus au maximum après rerank + seuil.
     retrieval_max_passages: int = Field(default=10, ge=1)
     # Seuil de confiance post-rerank : sous ce score, chemin « aucune source » (FR-002).
-    retrieval_min_score: float = Field(default=0.3, ge=0.0, le=1.0)
+    # Plancher absolu du score cross-encoder (calibré live : hors-corpus ≤ 5e-5,
+    # table pertinente ≈ 1e-2, texte fort ≈ 0,99) + coupe relative dans rerank.py.
+    retrieval_min_score: float = Field(default=0.005, ge=0.0, le=1.0)
     # Longueur maximale d'une question utilisateur (edge case « question trop longue »).
     chat_max_question_chars: int = Field(default=8000, ge=1)
     # Budget de caractères pour l'historique envoyé au modèle (les plus anciens

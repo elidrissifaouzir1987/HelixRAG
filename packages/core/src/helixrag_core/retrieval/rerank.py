@@ -36,10 +36,14 @@ async def rerank_and_threshold(
         return []
     id_to_str = {str(cid): cid for cid, _ in passages}
     scores = await ml.rerank(query, [(str(cid), text) for cid, text in passages])
+    top_score = max(scores.values(), default=0.0)
+    # Double filtre : plancher absolu (sépare le hors-corpus, calibré live) ET coupe
+    # relative à 5 % du meilleur score (évite de traîner du bruit quand le top est fort).
+    relative_floor = top_score * 0.05
     kept = [
         RerankedPassage(chunk_id=id_to_str[sid], score=score)
         for sid, score in scores.items()
-        if score >= min_score and sid in id_to_str
+        if score >= min_score and score >= relative_floor and sid in id_to_str
     ]
     kept.sort(key=lambda p: p.score, reverse=True)
     return kept[:max_passages]
