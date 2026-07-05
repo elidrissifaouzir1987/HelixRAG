@@ -246,8 +246,11 @@ export const strings = {
     retryLabel: (filename: string) => `Relancer ${filename}`,
     retryStarted: 'Relance demandée',
     sourcesTitle: 'Sources',
-    sourcesEmptyTitle: 'Les connecteurs arrivent bientôt',
-    sourcesEmptyDescription: 'Les uploads manuels apparaissent ici.',
+    sourcesEmptyTitle: 'Aucune source configurée',
+    sourcesEmptyDescriptionAdmin:
+      'Connectez un dossier surveillé, un dépôt Git ou un Google Drive pour alimenter vos collections en continu.',
+    sourcesEmptyDescriptionReader:
+      'Aucune source ne vous est encore rattachée. Les uploads manuels apparaissent dans la file ci-dessus.',
     sourcesLoadError: 'Impossible de charger les sources',
     sourceStatus: {
       active: 'Active',
@@ -262,6 +265,96 @@ export const strings = {
     } as Record<string, string>,
     lastSync: (date: string) => `Dernière synchronisation : ${date}`,
     neverSynced: 'Jamais synchronisée',
+    syncing: 'Synchronisation en cours',
+
+    // Ajout d'une source
+    addSource: 'Ajouter une source',
+    addSourceTitle: 'Ajouter une source',
+    pickConnectorDescription: 'Choisissez le type de source à connecter à une collection.',
+    configureConnectorTitle: (connector: string) => `Configurer — ${connector}`,
+    configureConnectorDescription:
+      'Renseignez les paramètres de connexion, la collection cible et une planification optionnelle.',
+    connectorDescriptions: {
+      folder: 'Un dossier local surveillé : tout fichier ajouté est ingéré automatiquement.',
+      git: 'Un dépôt Git : le code est découpé par unité logique, les documents du dépôt sont ingérés.',
+      gdrive: 'Un espace Google Drive synchronisé en delta, après autorisation de votre part.',
+    } as Record<string, string>,
+    back: 'Retour',
+    sourceNameLabel: 'Nom de la source',
+    sourceNameHint: 'Un libellé clair pour retrouver cette source (ex. « Drive équipe finance »).',
+    collectionLabel: 'Collection cible',
+    selectCollection: 'Sélectionner une collection…',
+    scheduleLabel: 'Planification',
+    scheduleHint: 'Expression cron, ex. 0 * * * * — toutes les heures. Laissez vide pour manuel.',
+    yesNo: (value: boolean) => (value ? 'Oui' : 'Non'),
+    createSource: 'Créer la source',
+    sourceCreated: 'Source créée',
+    sourceInvalid: 'Configuration invalide, vérifiez les champs signalés.',
+
+    // Édition
+    editSource: 'Modifier',
+    editSourceTitle: (name: string) => `Modifier — ${name}`,
+    editSourceDescription: 'Ajustez le nom, la configuration ou la planification de la source.',
+    sourceUpdated: 'Source mise à jour',
+
+    // Actions
+    syncNow: 'Synchroniser maintenant',
+    syncStarted: 'Synchronisation lancée',
+    syncAlreadyRunning: 'Synchronisation déjà en cours',
+    pause: 'Mettre en pause',
+    resume: 'Reprendre',
+    sourcePaused: 'Source mise en pause',
+    sourceResumed: 'Source reprise',
+    deleteSource: 'Supprimer',
+    deleteSourceTitle: 'Supprimer la source',
+    deleteSourceConfirm: (name: string) =>
+      `Supprimer « ${name} » ? Ses exécutions disparaissent. Les documents restent, sauf ceux ` +
+      `qui n’ont plus aucune autre localisation : ceux-là seront retirés du service.`,
+    sourceDeleted: 'Source supprimée',
+    sourceMenu: (name: string) => `Actions — ${name}`,
+
+    // Statistiques de sync
+    statDiscovered: 'découverts',
+    statIngested: 'ingérés',
+    statRemoved: 'retirés',
+    statFailed: 'échecs',
+    syncStats: (stats: { discovered?: number; ingested?: number; removed?: number; failed?: number }) => {
+      const parts: string[] = [];
+      if (stats.discovered != null) parts.push(`${stats.discovered} découverts`);
+      if (stats.ingested != null) parts.push(`${stats.ingested} ingérés`);
+      if (stats.removed != null) parts.push(`${stats.removed} retirés`);
+      if (stats.failed != null) parts.push(`${stats.failed} échecs`);
+      return parts.join(' · ');
+    },
+
+    // Runs
+    runsToggle: 'Historique des synchronisations',
+    runsLoadError: 'Impossible de charger les exécutions',
+    runsEmpty: 'Aucune synchronisation pour cette source.',
+    runStatus: {
+      running: 'En cours',
+      success: 'Réussie',
+      error: 'En erreur',
+    } as Record<string, string>,
+    runDuration: (seconds: number) => {
+      if (seconds < 60) return `${seconds} s`;
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return s === 0 ? `${m} min` : `${m} min ${s} s`;
+    },
+    runOngoing: 'en cours',
+    showRunError: 'Voir l’erreur',
+    hideRunError: 'Masquer l’erreur',
+
+    // Google Drive
+    gdriveAuthTitle: 'Autorisation requise',
+    gdriveAuthDescription:
+      'Ouvrez le lien d’autorisation Google, accordez l’accès, puis collez le code obtenu ci-dessous.',
+    gdriveOpenAuth: 'Ouvrir l’autorisation Google',
+    gdriveCodeLabel: 'Coller le code',
+    gdriveCodePlaceholder: 'Code d’autorisation…',
+    gdriveAuthorize: 'Autoriser',
+    gdriveAuthorized: 'Google Drive autorisé',
   },
 
   placeholder: {

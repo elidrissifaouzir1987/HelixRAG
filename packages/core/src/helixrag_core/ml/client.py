@@ -22,7 +22,7 @@ from helixrag_core.ml.schemas import (
     TranscribeResponse,
     TranscriptSegmentOut,
 )
-from helixrag_core.models.document import EMBEDDING_DIM
+from helixrag_core.models.document import EMBEDDING_DIM, IMAGE_EMBEDDING_DIM
 
 _TIMEOUT = httpx.Timeout(600.0, connect=10.0)  # transcription/extraction longues
 
@@ -129,7 +129,10 @@ class FakeMLClient:
         return [deterministic_vector(t) for t in texts]
 
     async def embed_image(self, image: bytes, filename: str = "image.png") -> list[float]:
-        return deterministic_vector(hashlib.sha256(image).hexdigest())
+        # SigLIP vit dans un espace 768d distinct du texte (IMAGE_EMBEDDING_DIM).
+        return deterministic_vector(
+            hashlib.sha256(image).hexdigest(), dim=IMAGE_EMBEDDING_DIM
+        )
 
     async def transcribe(
         self, audio: bytes, filename: str, *, diarize: bool = True
@@ -149,7 +152,9 @@ class FakeMLClient:
         )
 
     async def ocr(self, image: bytes, filename: str = "image.png") -> OcrResponse:
-        return OcrResponse(text="TEXTE OCR SIMULÉ", boxes=[])
+        # Texte OCR déterministe et distinct par image (les keyframes vidéo diffèrent).
+        short = hashlib.sha256(image).hexdigest()[:8]
+        return OcrResponse(text=f"TEXTE OCR SIMULÉ {short}", boxes=[])
 
     async def extract_document(self, data: bytes, filename: str) -> DocumentIR:
         if self.ir_fixtures_dir is not None:

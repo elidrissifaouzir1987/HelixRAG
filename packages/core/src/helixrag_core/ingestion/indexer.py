@@ -46,6 +46,8 @@ async def index_version(
                 t1=draft.t1,
                 lang=draft.lang,
                 embedding=embedding,
+                # Vecteur visuel SigLIP porté par les chunks image/keyframe (US2).
+                image_embedding=draft.image_vector,
             )
         )
 

@@ -73,6 +73,8 @@ class ImageBlock(_BlockBase):
     caption: str | None = None  # enrichissement optionnel
     alt_text: str | None = None
     blob_key: str | None = None  # image extraite stockée dans le BlobStore
+    # Embedding SigLIP 768d de l'image (extracteur image/vidéo) → Chunk.image_embedding.
+    image_vector: list[float] | None = None
     t0: float | None = None  # keyframe vidéo : timecode
     t1: float | None = None
 

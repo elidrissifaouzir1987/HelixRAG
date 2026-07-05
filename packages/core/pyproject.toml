@@ -14,18 +14,23 @@ dependencies = [
     "cryptography>=43",
     "pgvector>=0.3",
     "lingua-language-detector>=2.0",
+    "pillow>=11.0",
     "tree-sitter>=0.23",
     "tree-sitter-language-pack>=0.4",
     "gitpython>=3.1",
     "watchfiles>=1.0",
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
+    "croniter>=3.0",
 ]
 
 # Registre des connecteurs (constitution V) : un package tiers ajoute son
 # connecteur en déclarant ce même groupe — sans modifier le cœur.
 [project.entry-points."helixrag.connectors"]
 upload = "helixrag_core.connectors.upload:UploadConnector"
+folder = "helixrag_core.connectors.folder:FolderConnector"
+git = "helixrag_core.connectors.git:GitConnector"
+gdrive = "helixrag_core.connectors.gdrive:GDriveConnector"
 
 [build-system]
 requires = ["hatchling"]

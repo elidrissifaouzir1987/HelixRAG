@@ -148,3 +148,50 @@ export interface SourceOut {
   last_run: SourceRunOut | null;
   created_at: string;
 }
+
+/* ------------------------------------------------------------------ */
+/* Connecteurs — schéma JSON → formulaire auto (GET /connectors)       */
+/* ------------------------------------------------------------------ */
+
+/** Sous-ensemble de JSON Schema exploité pour générer le formulaire d'une source. */
+export interface ConnectorPropertySchema {
+  type?: 'string' | 'boolean' | 'array' | 'number' | 'integer' | string;
+  title?: string;
+  description?: string;
+  /** Pour `type: 'array'` d'éléments simples (chaînes). */
+  items?: { type?: string };
+  default?: unknown;
+  /** Champ à masquer (mot de passe, secret) → Input type password. */
+  format?: string;
+  enum?: string[];
+}
+
+export interface ConnectorConfigSchema {
+  type?: 'object' | string;
+  properties?: Record<string, ConnectorPropertySchema>;
+  required?: string[];
+}
+
+export interface ConnectorOut {
+  slug: string;
+  title: string;
+  description: string;
+  config_schema: ConnectorConfigSchema;
+}
+
+/** Corps de POST /sources. */
+export interface SourceCreateInput {
+  connector_slug: string;
+  name: string;
+  collection_id: string;
+  config: Record<string, unknown>;
+  schedule?: string;
+}
+
+/** Corps de PATCH /sources/{id}. */
+export interface SourceUpdateInput {
+  name?: string;
+  config?: Record<string, unknown>;
+  schedule?: string | null;
+  status?: SourceStatus;
+}

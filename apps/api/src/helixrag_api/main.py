@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -41,6 +44,70 @@ def _build_job_queue(settings: Settings) -> JobQueue:
     return LocalJobQueue(settings.ingest_concurrency)
 
 
+async def _due_source_run_ids(session_factory: Any, now: datetime) -> list[uuid.UUID]:
+    """Sources actives dont le cron est dû (pas de run dans la minute écoulée)."""
+    from croniter import croniter
+    from sqlalchemy import select
+
+    from helixrag_core.models import Source, SourceRun
+    from helixrag_core.models.source import RunStatus, SourceStatus
+
+    due: list[uuid.UUID] = []
+    async with session_factory() as session:
+        sources = list(
+            await session.scalars(
+                select(Source).where(
+                    Source.status == SourceStatus.ACTIVE,
+                    Source.schedule.is_not(None),
+                )
+            )
+        )
+        for source in sources:
+            if not source.schedule or not croniter.is_valid(source.schedule):
+                continue
+            last = await session.scalar(
+                select(SourceRun.started_at)
+                .where(SourceRun.source_id == source.id)
+                .order_by(SourceRun.started_at.desc())
+                .limit(1)
+            )
+            base = last or source.created_at
+            next_due = croniter(source.schedule, base).get_next(datetime)
+            running = await session.scalar(
+                select(SourceRun.id).where(
+                    SourceRun.source_id == source.id,
+                    SourceRun.status == RunStatus.RUNNING,
+                )
+            )
+            if next_due <= now and running is None:
+                due.append(source.id)
+    return due
+
+
+async def _schedule_loop(session_factory: Any, job_queue: JobQueue) -> None:
+    """Vérifie chaque minute les sources planifiées et enfile leur synchronisation."""
+    from helixrag_core.db import utcnow
+    from helixrag_core.services.source_service import start_run
+
+    while True:
+        try:
+            due = await _due_source_run_ids(session_factory, utcnow())
+            for source_id in due:
+                async with session_factory() as session:
+                    try:
+                        run = await start_run(session, source_id)
+                        await session.commit()
+                    except Exception:
+                        await session.rollback()
+                        continue
+                await job_queue.enqueue("sync_source", run_id=run.id)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("scheduler_tick_error")
+        await asyncio.sleep(60)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings if settings is not None else load_settings()
     configure_logging()
@@ -76,15 +143,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings=resolved,
             )
 
+        async def sync_source(run_id: uuid.UUID) -> None:
+            from helixrag_core.services.source_service import run_sync
+
+            await run_sync(
+                run_id,
+                session_factory=app.state.session_factory,
+                blob_store=app.state.blob_store,
+                settings=resolved,
+                queue=app.state.job_queue,
+            )
+
         job_queue.register("ingest_document", ingest_document)
+        job_queue.register("sync_source", sync_source)
         app.state.job_queue = job_queue
         await job_queue.start()
         # SC-009 : reprise des jobs orphelins au démarrage.
         await requeue_orphans(app.state.session_factory, job_queue)
 
+        # Planification cron (mode LocalJobQueue) : boucle asyncio minute par minute.
+        scheduler_task: asyncio.Task[None] | None = None
+        if not resolved.redis_url:
+            scheduler_task = asyncio.create_task(
+                _schedule_loop(app.state.session_factory, job_queue)
+            )
+        app.state.scheduler_task = scheduler_task
+
         logger.info("api_started", env=resolved.env)
         yield
 
+        if scheduler_task is not None:
+            scheduler_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await scheduler_task
         await job_queue.stop()
         ml_client = app.state.ml_client
         if hasattr(ml_client, "aclose"):

@@ -211,3 +211,64 @@ export function CodeIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function GitIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <circle cx="4" cy="4" r="1.6" />
+      <circle cx="4" cy="12" r="1.6" />
+      <circle cx="11.5" cy="8" r="1.6" />
+      <path d="M4 5.6v4.8M5.4 5.4A3.5 3.5 0 0 0 9.9 8" />
+    </svg>
+  );
+}
+
+export function CloudIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M5 12.5a3 3 0 0 1-.4-5.97A3.5 3.5 0 0 1 11 6.5a2.75 2.75 0 0 1 .5 5.45.9.9 0 0 1-.2.05Z" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="m4 6 4 4 4-4" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M13 8a5 5 0 1 1-1.46-3.54" />
+      <path d="M13.5 2.5V5H11" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M5.5 3v10M10.5 3v10" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M4.5 3.2v9.6l8-4.8Z" />
+    </svg>
+  );
+}
+
+export function ExternalLinkIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M9 3h4v4M13 3 7.5 8.5" />
+      <path d="M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5" />
+    </svg>
+  );
+}

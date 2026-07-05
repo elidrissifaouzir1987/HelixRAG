@@ -3,6 +3,7 @@ import { strings } from './strings';
 import type {
   CollectionOut,
   ChunkOut,
+  ConnectorOut,
   DocType,
   DocumentDetailOut,
   DocumentOut,
@@ -13,7 +14,10 @@ import type {
   Paginated,
   Role,
   SessionOut,
+  SourceCreateInput,
   SourceOut,
+  SourceRunOut,
+  SourceUpdateInput,
   UserOut,
 } from './types';
 
@@ -221,6 +225,18 @@ export const api = {
     params: { version_no?: number; limit?: number; offset?: number } = {},
   ) => request<Paginated<ChunkOut>>(`/documents/${documentId}/chunks${toQuery(params)}`),
 
-  // Sources / connecteurs (002 — lecture seule côté UI pour l'instant)
+  // Sources / connecteurs (002)
+  listConnectors: () => request<ConnectorOut[]>('/connectors'),
   listSources: () => request<SourceOut[]>('/sources'),
+  createSource: (input: SourceCreateInput) =>
+    request<SourceOut>('/sources', { method: 'POST', body: input }),
+  updateSource: (id: string, input: SourceUpdateInput) =>
+    request<SourceOut>(`/sources/${id}`, { method: 'PATCH', body: input }),
+  deleteSource: (id: string) => request<void>(`/sources/${id}`, { method: 'DELETE' }),
+  syncSource: (id: string) =>
+    request<{ run_id: string }>(`/sources/${id}/sync`, { method: 'POST' }),
+  listSourceRuns: (id: string, params: { limit?: number } = {}) =>
+    request<SourceRunOut[]>(`/sources/${id}/runs${toQuery(params)}`),
+  authorizeGdrive: (id: string, code: string) =>
+    request<void>(`/sources/${id}/gdrive/authorize`, { method: 'POST', body: { code } }),
 };

@@ -46,10 +46,18 @@ class Connector(Protocol):
 
 
 def _static_registry() -> dict[str, Connector]:
-    # Repli interne : les connecteurs livrés, toujours disponibles (US1 = upload).
+    # Repli interne : les connecteurs livrés, toujours disponibles.
+    from helixrag_core.connectors.folder import FolderConnector
+    from helixrag_core.connectors.gdrive import GDriveConnector
+    from helixrag_core.connectors.git import GitConnector
     from helixrag_core.connectors.upload import UploadConnector
 
-    connectors: list[Connector] = [UploadConnector()]
+    connectors: list[Connector] = [
+        UploadConnector(),
+        FolderConnector(),
+        GitConnector(),
+        GDriveConnector(),
+    ]
     return {c.slug: c for c in connectors}
 
 

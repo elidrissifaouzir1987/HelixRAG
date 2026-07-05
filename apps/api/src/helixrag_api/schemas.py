@@ -171,3 +171,51 @@ class ChunkOut(BaseModel):
 class ChunkListOut(BaseModel):
     items: list[ChunkOut]
     total: int
+
+
+# ── Sources (US3) ────────────────────────────────────────────────────────────
+
+
+class SourceCreateIn(BaseModel):
+    connector_slug: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    collection_id: uuid.UUID
+    config: dict[str, object] = Field(default_factory=dict)
+    schedule: str | None = Field(default=None, max_length=60)
+
+
+class SourcePatchIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    config: dict[str, object] | None = None
+    schedule: str | None = Field(default=None, max_length=60)
+    status: str | None = Field(default=None)
+
+
+class SourceRunOut(BaseModel):
+    id: uuid.UUID
+    started_at: datetime
+    finished_at: datetime | None
+    status: str
+    stats: dict[str, object]
+    error: str | None
+
+
+class SourceOut(BaseModel):
+    id: uuid.UUID
+    connector_slug: str
+    name: str
+    collection: CollectionRefOut
+    config: dict[str, object]
+    schedule: str | None
+    status: str
+    cursor_summary: str | None
+    last_run: SourceRunOut | None
+    created_at: datetime
+
+
+class SyncOut(BaseModel):
+    run_id: uuid.UUID
+
+
+class GDriveAuthorizeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=2048)

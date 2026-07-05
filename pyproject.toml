@@ -44,7 +44,16 @@ packages = ["helixrag_core", "helixrag_api", "helixrag_workers"]
 exclude = ["apps/web", "alembic"]
 
 [[tool.mypy.overrides]]
-module = ["argon2.*", "pgvector.*", "arq.*"]
+module = [
+    "argon2.*",
+    "pgvector.*",
+    "arq.*",
+    "croniter.*",
+    "git.*",
+    "google.*",
+    "google_auth_oauthlib.*",
+    "googleapiclient.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -31,6 +31,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
+    from cryptography.fernet import Fernet
+
     return Settings(
         _env_file=None,
         env="test",
@@ -40,6 +42,7 @@ def settings(tmp_path: Path) -> Settings:
         admin_password=ADMIN_PASSWORD,
         cookie_secure=False,
         blob_dir=str(tmp_path / "blobs"),
+        fernet_key=Fernet.generate_key().decode("utf-8"),
     )
 
 

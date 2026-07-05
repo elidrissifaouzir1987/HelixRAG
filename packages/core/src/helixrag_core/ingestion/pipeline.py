@@ -9,6 +9,13 @@ JOB commitée au fil de l'eau (pour la file, FR-002). L'écriture du DOCUMENT (v
 par sha256 (FR-008) : contenu déjà connu → nouvelle localisation seulement, aucune
 nouvelle version. Toute erreur → job `failed` avec cause lisible ; aucune exception
 ne remonte (la file ne perd jamais un worker).
+
+Versionnement (FR-009 / T029) : quand un fichier suivi est MODIFIÉ à la source
+(même `path`, contenu différent), le job porte `document_id` = le document à
+re-versionner. Le pipeline crée alors une nouvelle `DocumentVersion` (version_no+1,
+is_current bascule) de CE document au lieu d'un document séparé — l'ancienne version
+reste consultable, seule la dernière est servie. La détection du « path déjà connu »
+est faite en amont par le service de synchronisation (source_service).
 """
 
 from __future__ import annotations
@@ -136,6 +143,9 @@ async def _run(
         filename = job.filename
         blob_key = job.blob_key
         source_id = job.source_id
+        # Re-version explicite : le sync a repéré un `path` déjà suivi dont le
+        # contenu a changé et a posé document_id sur le job (FR-009 / T029).
+        reversion_document_id = job.document_id
         await session.commit()
 
     # ── fetch : récupère les octets bruts ──
@@ -156,14 +166,34 @@ async def _run(
 
     await _set_stage(session_factory, job_id, stage="index", progress=0.7)
 
-    # ── dédup exacte + index (tout-ou-rien) ──
+    # ── dédup exacte / re-version + index (tout-ou-rien) ──
     async with session_factory() as session:
         now = utcnow()
+
+        # Re-version (FR-009 / T029) : le sync a désigné le document à faire évoluer.
+        if reversion_document_id is not None:
+            target = await session.get(Document, reversion_document_id)
+            if target is not None and target.content_hash != content_hash:
+                await _add_version(
+                    session, ml, document=target, ir=ir, drafts=drafts,
+                    content_hash=content_hash, blob_key=blob_key, title=title,
+                )
+                target.status = DocumentStatus.ACTIVE  # ré-activé s'il était removed
+                await _upsert_location(session, target.id, source_id, filename, now)
+                await _finish_job(session, job_id, document_id=target.id)
+                await session.commit()
+                logger.info(
+                    "ingest_reversion", job_id=str(job_id), document_id=str(target.id)
+                )
+                return
+            # Contenu identique OU document disparu : retombe sur le flux standard.
+
         existing = await session.scalar(
             select(Document).where(Document.content_hash == content_hash)
         )
         if existing is not None:
             # Contenu déjà connu (FR-008) : nouvelle localisation seulement.
+            existing.status = DocumentStatus.ACTIVE
             await _upsert_location(session, existing.id, source_id, filename, now)
             await _finish_job(session, job_id, document_id=existing.id)
             await session.commit()
@@ -234,6 +264,45 @@ async def _upsert_location(
     else:
         location.document_id = document_id
         location.last_seen_at = now
+
+
+async def _add_version(
+    session: AsyncSession,
+    ml: MLClientProtocol,
+    *,
+    document: Document,
+    ir: DocumentIR,
+    drafts: Any,
+    content_hash: str,
+    blob_key: str,
+    title: str,
+) -> DocumentVersion:
+    """Nouvelle version d'un document existant (FR-009) : version_no+1, is_current bascule.
+
+    `documents.content_hash` porte le hash de la version COURANTE (unique) : on le met
+    à jour pour que la dédup exacte et la détection de re-version restent cohérentes.
+    """
+    from helixrag_core.ingestion.indexer import current_version_no
+
+    next_no = await current_version_no(session, document.id) + 1
+    version = DocumentVersion(
+        document_id=document.id,
+        version_no=next_no,
+        content_hash=content_hash,
+        blob_key=blob_key,
+        is_current=False,  # basculé par index_version après les chunks
+        extracted_meta=_extracted_meta(ir),
+    )
+    session.add(version)
+    await session.flush()
+    await indexer.index_version(
+        session, ml, document_id=document.id, version=version, drafts=drafts
+    )
+    # La version courante définit l'identité de contenu servie.
+    document.content_hash = content_hash
+    document.title = title
+    document.meta = _document_meta(ir)
+    return version
 
 
 async def _finish_job(

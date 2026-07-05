@@ -50,13 +50,35 @@ async def ingest_document(ctx: dict[str, Any], job_id: uuid.UUID) -> None:
     )
 
 
+async def sync_source(ctx: dict[str, Any], run_id: uuid.UUID) -> None:
+    """Synchronisation d'une source vivante (US3). Enfile lui-même des jobs
+    `ingest_document` via un ArqJobQueue jetable — même flux qu'en LocalJobQueue.
+    """
+    from helixrag_core.jobs.arq_queue import ArqJobQueue
+    from helixrag_core.services.source_service import run_sync
+
+    settings = ctx["settings"]
+    queue = ArqJobQueue(settings.redis_url or _REDIS_DSN)
+    await queue.start()
+    try:
+        await run_sync(
+            run_id,
+            session_factory=ctx["session_factory"],
+            blob_store=ctx["blob_store"],
+            settings=settings,
+            queue=queue,
+        )
+    finally:
+        await queue.stop()
+
+
 # arq lit `redis_settings` comme ATTRIBUT de classe au chargement — lecture env
 # directe (le worker n'a pas de sens sans Redis ; défaut = service compose).
 _REDIS_DSN = os.environ.get("HELIXRAG_REDIS_URL", "redis://redis:6379/0")
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ingest_document]
+    functions: ClassVar[list[Any]] = [ingest_document, sync_source]
     on_startup = startup
     on_shutdown = shutdown
     redis_settings: ClassVar[RedisSettings] = RedisSettings.from_dsn(_REDIS_DSN)

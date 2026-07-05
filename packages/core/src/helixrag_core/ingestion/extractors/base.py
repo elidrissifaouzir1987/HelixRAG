@@ -2,8 +2,9 @@
 
 Un extracteur transforme des octets bruts + un nom de fichier en `DocumentIR`.
 La famille bureautique (pdf/docx/pptx/xlsx) passe par le service ml-inference via
-`MLClient` (R10) ; les formats texte (md/txt) sont extraits en pur Python.
-Les familles image/audio/vidéo/code sont réservées (US2/US3).
+`MLClient` (R10) ; les formats texte (md/txt) sont extraits en pur Python. Les
+familles image/audio/vidéo (US2) délèguent à ml-inference (OCR/embedding/transcription
++ ffmpeg local) ; le code (US2/US3) est découpé en local par tree-sitter.
 """
 
 from __future__ import annotations
@@ -25,17 +26,22 @@ class Extractor(Protocol):
     ) -> DocumentIR: ...
 
 
-# Extensions → famille d'extracteur. Les familles image/audio/vidéo/code sont
-# déclarées pour que `doc_type_for` les classe, mais leurs extracteurs arrivent
-# en US2/US3 (get_extractor lève UnsupportedFormatError d'ici là).
+# Extensions → famille d'extracteur.
 _OFFICE_EXTS = {".pdf", ".docx", ".pptx", ".xlsx"}
 _TEXT_EXTS = {".md", ".markdown", ".txt"}
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 _AUDIO_EXTS = {".mp3", ".wav", ".m4a"}
 _VIDEO_EXTS = {".mp4", ".mkv", ".webm"}
-_CODE_EXTS = {".py", ".js", ".ts", ".java", ".go", ".rs", ".c", ".cpp", ".rb"}
+_CODE_EXTS = {
+    ".py", ".js", ".jsx", ".ts", ".tsx", ".java", ".go", ".rs",
+    ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".cs",
+}
 
-_SUPPORTED_EXTS = _OFFICE_EXTS | _TEXT_EXTS  # implémentés en US1
+# `is_supported` sert le garde-fou 415 de l'upload : il reste borné aux formats
+# validés end-to-end (US1). Les extracteurs image/audio/vidéo/code sont, eux, câblés
+# dans `get_extractor` (invocables par le pipeline et les connecteurs US3) ; leur
+# ouverture à l'upload direct relève de la vérification live T024/route (hors périmètre).
+_SUPPORTED_EXTS = _OFFICE_EXTS | _TEXT_EXTS
 
 
 def _ext(filename: str) -> str:
@@ -78,6 +84,22 @@ def get_extractor(filename: str) -> Extractor:
         from helixrag_core.ingestion.extractors.text import TextExtractor
 
         return TextExtractor()
+    if ext in _IMAGE_EXTS:
+        from helixrag_core.ingestion.extractors.image import ImageExtractor
+
+        return ImageExtractor()
+    if ext in _AUDIO_EXTS:
+        from helixrag_core.ingestion.extractors.audio import AudioExtractor
+
+        return AudioExtractor()
+    if ext in _VIDEO_EXTS:
+        from helixrag_core.ingestion.extractors.video import VideoExtractor
+
+        return VideoExtractor()
+    if ext in _CODE_EXTS:
+        from helixrag_core.ingestion.extractors.code import CodeExtractor
+
+        return CodeExtractor()
     raise UnsupportedFormatError(f"Extension non supportée : {ext or '(aucune)'}")
 
 

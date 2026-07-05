@@ -41,6 +41,9 @@ class ChunkDraft(BaseModel):
     t1: float | None = None
     lang: str | None = None
     image_ref: str | None = None  # blob_key de l'image source (chunks image)
+    # Vecteur SigLIP 768d de l'image source, porté par l'extracteur image/vidéo
+    # jusqu'au Chunk.image_embedding. None pour tout autre chunk (rétrocompatible).
+    image_vector: list[float] | None = None
 
 
 def estimate_tokens(text: str) -> int:
@@ -159,7 +162,9 @@ def _make_code_chunk(block: CodeBlock) -> ChunkDraft:
 
 def _make_image_chunk(block: ImageBlock) -> ChunkDraft | None:
     parts = [p for p in (block.ocr_text, block.caption, block.alt_text) if p]
-    if not parts:
+    # Une image sans texte reconnu reste indexable si elle porte un vecteur visuel
+    # (recherche image-à-image) ou une référence de blob.
+    if not parts and block.image_vector is None and block.blob_key is None:
         return None
     body = "\n\n".join(parts)
     return ChunkDraft(
@@ -169,8 +174,9 @@ def _make_image_chunk(block: ImageBlock) -> ChunkDraft | None:
         page=block.page,
         t0=block.t0,
         t1=block.t1,
-        lang=detect_lang(body),
+        lang=detect_lang(body) if body else None,
         image_ref=block.blob_key,
+        image_vector=block.image_vector,
     )
 
 

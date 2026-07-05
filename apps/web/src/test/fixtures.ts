@@ -1,10 +1,12 @@
 import type {
   ChunkOut,
   CollectionOut,
+  ConnectorOut,
   DocumentDetailOut,
   DocumentOut,
   IngestJobOut,
   SourceOut,
+  SourceRunOut,
   UserOut,
 } from '../lib/types';
 
@@ -165,22 +167,126 @@ export const jobDone: IngestJobOut = {
   updated_at: '2026-04-01T09:05:00Z',
 };
 
+export const runSuccess: SourceRunOut = {
+  id: 'r-1',
+  started_at: '2026-04-10T08:00:00Z',
+  finished_at: '2026-04-10T08:02:00Z',
+  status: 'success',
+  stats: { discovered: 5, ingested: 3, removed: 0, failed: 0 },
+  error: null,
+};
+
+export const runError: SourceRunOut = {
+  id: 'r-0',
+  started_at: '2026-04-09T08:00:00Z',
+  finished_at: '2026-04-09T08:00:30Z',
+  status: 'error',
+  stats: { discovered: 0, ingested: 0 },
+  error: 'Accès refusé au chemin surveillé.',
+};
+
 export const sourceFolder: SourceOut = {
   id: 's-1',
   connector_slug: 'folder',
   name: 'Dossier partagé',
   collection: { id: 'c-1', name: 'Projets internes' },
-  config: {},
+  config: { path: '/data/partage' },
   schedule: null,
   status: 'active',
-  cursor_summary: null,
-  last_run: {
-    id: 'r-1',
-    started_at: '2026-04-10T08:00:00Z',
-    finished_at: '2026-04-10T08:02:00Z',
-    status: 'success',
-    stats: { added: 3 },
-    error: null,
-  },
+  cursor_summary: '42 fichiers suivis',
+  last_run: runSuccess,
   created_at: '2026-04-01T10:00:00Z',
 };
+
+export const sourceSyncing: SourceOut = {
+  ...sourceFolder,
+  id: 's-2',
+  name: 'Dépôt applicatif',
+  connector_slug: 'git',
+  config: { repo_url: 'https://example.test/app.git' },
+  last_run: {
+    id: 'r-run',
+    started_at: '2026-04-11T09:00:00Z',
+    finished_at: null,
+    status: 'running',
+    stats: {},
+    error: null,
+  },
+};
+
+/** Source Google Drive non encore autorisée : config.authorize_url présent. */
+export const sourceGdriveUnauthorized: SourceOut = {
+  id: 's-3',
+  connector_slug: 'gdrive',
+  name: 'Drive équipe',
+  collection: { id: 'c-1', name: 'Projets internes' },
+  config: { authorize_url: 'https://accounts.google.test/o/oauth2/auth?client_id=demo' },
+  schedule: null,
+  status: 'paused',
+  cursor_summary: null,
+  last_run: null,
+  created_at: '2026-04-11T10:00:00Z',
+};
+
+export const connectors: ConnectorOut[] = [
+  {
+    slug: 'folder',
+    title: 'Dossier surveillé',
+    description: 'Un dossier local dont les fichiers sont ingérés automatiquement.',
+    config_schema: {
+      type: 'object',
+      required: ['path'],
+      properties: {
+        path: {
+          type: 'string',
+          title: 'Chemin du dossier',
+          description: 'Chemin absolu du dossier à surveiller.',
+        },
+        recursive: {
+          type: 'boolean',
+          title: 'Inclure les sous-dossiers',
+          default: true,
+        },
+      },
+    },
+  },
+  {
+    slug: 'git',
+    title: 'Dépôt Git',
+    description: 'Un dépôt Git cloné puis synchronisé par commit.',
+    config_schema: {
+      type: 'object',
+      required: ['repo_url'],
+      properties: {
+        repo_url: {
+          type: 'string',
+          title: 'URL du dépôt',
+          description: 'URL de clonage HTTPS ou SSH.',
+        },
+        branches: {
+          type: 'array',
+          title: 'Branches suivies',
+          items: { type: 'string' },
+        },
+        token: {
+          type: 'string',
+          title: 'Jeton d’accès',
+          format: 'password',
+        },
+      },
+    },
+  },
+  {
+    slug: 'gdrive',
+    title: 'Google Drive',
+    description: 'Un espace Google Drive synchronisé en delta.',
+    config_schema: {
+      type: 'object',
+      required: ['client_id', 'client_secret'],
+      properties: {
+        client_id: { type: 'string', title: 'Identifiant client OAuth' },
+        client_secret: { type: 'string', title: 'Secret client OAuth', format: 'password' },
+      },
+    },
+  },
+];
