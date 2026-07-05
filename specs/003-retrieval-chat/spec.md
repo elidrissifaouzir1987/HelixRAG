@@ -162,7 +162,7 @@ parallèle, citations propres à chacune, possibilité de continuer avec l'un de
   propre et relançable.
 - **FR-005**: La plateforme DOIT fonctionner de bout en bout (recherche + réponse
   citée) sans aucune clé API, via le modèle local (constitution I).
-- **FR-006**: Fournisseurs supportés : Anthropic, OpenAI, Google, local (Ollama),
+- **FR-006**: Fournisseurs supportés : Anthropic, OpenAI, Google Gemini (clé `gemini`), local (Ollama),
   endpoint OpenAI-compatible générique — extensibles sans modifier le cœur ; clés
   gérées par l'admin, chiffrées au repos, write-only (jamais relues en clair), testables
   (« vérifier la connexion »).
@@ -173,7 +173,8 @@ parallèle, citations propres à chacune, possibilité de continuer avec l'un de
   échange, renommage, suppression), listées par récence, et scopables à des
   collections ; le scope contraint STRICTEMENT la recherche.
 - **FR-009**: Régénération de la dernière réponse (l'historique des tentatives reste
-  consultable) et suggestions de suivi (2-3) cliquables après chaque réponse.
+  consultable) et suggestions de suivi (2-3) cliquables après chaque réponse
+  (exception : pas de suggestions en mode duel, contrat SSE).
 - **FR-010**: Mode duel : une question, deux modèles, deux réponses streamées côte à
   côte avec leurs citations ; l'utilisateur choisit la branche avec laquelle continuer.
 - **FR-011**: Cliquer une citation DOIT ouvrir le passage exact : PDF à la page avec
@@ -218,7 +219,7 @@ parallèle, citations propres à chacune, possibilité de continuer avec l'un de
 - **SC-002**: Une question dont la réponse n'est pas dans le corpus produit une
   mention explicite d'absence de source dans 100 % des cas testés (≥ 5 questions).
 - **SC-003**: Le premier mot d'une réponse apparaît en moins de 5 s avec le modèle
-  local (corpus de démo, machine de référence) ; la recherche seule rend ses passages
+  local (corpus de démo, machine de dev RTX 5090) ; la recherche seule rend ses passages
   en moins de 2 s.
 - **SC-004**: Parcours complet sans clé API : question → réponse citée → citation
   cliquée → passage surligné, démontré hors-ligne.

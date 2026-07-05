@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     retrieval_min_score: float = Field(default=0.3, ge=0.0, le=1.0)
     # Longueur maximale d'une question utilisateur (edge case « question trop longue »).
     chat_max_question_chars: int = Field(default=8000, ge=1)
+    # Budget de caractères pour l'historique envoyé au modèle (les plus anciens
+    # échanges sont écartés au-delà — troncature contrôlée, edge case 003).
+    chat_history_max_chars: int = Field(default=24000, ge=1000)
 
     @field_validator("database_url")
     @classmethod

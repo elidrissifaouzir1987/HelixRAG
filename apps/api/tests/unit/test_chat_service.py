@@ -176,3 +176,18 @@ async def test_interruption_marks_message(session: AsyncSession) -> None:
     assert assistant_db is not None
     assert assistant_db.state == MessageState.INTERRUPTED
     assert assistant_db.content  # le partiel est conservé
+
+
+def test_truncate_history_keeps_recent_suffix() -> None:
+    from helixrag_core.chat.service import truncate_history
+    from helixrag_core.llm.chat import ChatMessage
+
+    history = [ChatMessage(role="user", content="x" * 100) for _ in range(10)]
+    kept = truncate_history(history, max_chars=350)
+    assert len(kept) == 3  # suffixe le plus récent dans le budget
+    assert kept == history[-3:]
+
+    # Le dernier message est conservé même s'il dépasse seul le budget.
+    huge = [ChatMessage(role="user", content="y" * 1000)]
+    assert truncate_history(huge, max_chars=100) == huge
+    assert truncate_history([], max_chars=100) == []

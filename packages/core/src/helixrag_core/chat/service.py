@@ -112,6 +112,23 @@ async def _history(session: AsyncSession, conversation_id: uuid.UUID) -> list[Ch
     return result
 
 
+def truncate_history(history: list[ChatMessage], max_chars: int) -> list[ChatMessage]:
+    """Garde le suffixe le plus récent tenant dans le budget (troncature contrôlée).
+
+    Le dernier message est toujours conservé, même s'il dépasse seul le budget.
+    """
+    kept: list[ChatMessage] = []
+    total = 0
+    for message in reversed(history):
+        size = len(message.content)
+        if kept and total + size > max_chars:
+            break
+        kept.append(message)
+        total += size
+    kept.reverse()
+    return kept
+
+
 async def generate_response(
     deps: ChatDeps,
     conversation: Conversation,
@@ -189,7 +206,9 @@ async def generate_response(
         {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
     )
 
-    history = await _history(session, conversation.id)
+    history = truncate_history(
+        await _history(session, conversation.id), deps.settings.chat_history_max_chars
+    )
     user_message = build_user_message(question, prompt_passages)
     # Remplace le dernier message utilisateur (texte nu) par la version encadrée.
     if history and history[-1].role == "user":
@@ -416,7 +435,9 @@ async def generate_duel_response(
         {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
     )
 
-    history = await _history(session, conversation.id)
+    history = truncate_history(
+        await _history(session, conversation.id), deps.settings.chat_history_max_chars
+    )
     user_message = build_user_message(question, prompt_passages)
     if history and history[-1].role == "user":
         history = history[:-1]

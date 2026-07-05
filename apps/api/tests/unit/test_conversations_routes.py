@@ -157,3 +157,21 @@ async def _consume_sse(
                 events.append((event_name, data))
                 event_name = None
     return events
+
+
+async def test_admin_traces_route_rbac(client, fake_ml) -> None:  # type: ignore[no-untyped-def]
+    from conftest import bearer, create_user_api, login_token
+
+    admin_token = await login_token(client)
+    await create_user_api(client, admin_token, email="curieux@test.dev")
+    member_token = await login_token(client, email="curieux@test.dev")
+
+    import uuid
+
+    unknown = uuid.uuid4()
+    # Admin : 404 propre sur message inconnu (route existante et protégée)
+    response = await client.get(f"/api/v1/admin/traces/{unknown}", headers=bearer(admin_token))
+    assert response.status_code == 404
+    # Non-admin : accès refusé
+    response = await client.get(f"/api/v1/admin/traces/{unknown}", headers=bearer(member_token))
+    assert response.status_code == 403
