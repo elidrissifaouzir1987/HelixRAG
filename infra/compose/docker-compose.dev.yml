@@ -35,6 +35,9 @@ services:
     environment:
       HELIXRAG_DATABASE_URL: postgresql+asyncpg://helixrag:${POSTGRES_PASSWORD}@postgres:5432/helixrag
       HELIXRAG_REDIS_URL: redis://redis:6379/0
+      HELIXRAG_ML_INFERENCE_URL: http://ml-inference:8100
+    volumes:
+      - blobdata:/app/data/blobs
     ports:
       - "8000:8000"
     depends_on:
@@ -42,6 +45,40 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  workers:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["arq", "helixrag_workers.main.WorkerSettings"]
+    env_file: ../../.env
+    environment:
+      HELIXRAG_DATABASE_URL: postgresql+asyncpg://helixrag:${POSTGRES_PASSWORD}@postgres:5432/helixrag
+      HELIXRAG_REDIS_URL: redis://redis:6379/0
+      HELIXRAG_ML_INFERENCE_URL: http://ml-inference:8100
+    volumes:
+      - blobdata:/app/data/blobs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  ml-inference:
+    build:
+      context: ../..
+      dockerfile: infra/docker/ml-inference.Dockerfile
+    ports:
+      - "8100:8100"
+    volumes:
+      - mlmodels:/root/.cache          # cache HF/whisper : évite le re-téléchargement
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   web:
     build:
@@ -54,3 +91,5 @@ services:
 
 volumes:
   pgdata:
+  blobdata:
+  mlmodels:
