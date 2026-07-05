@@ -40,6 +40,25 @@ class OcrResponse(BaseModel):
     boxes: list[OcrBox] = Field(default_factory=list)
 
 
+class RerankPassage(BaseModel):
+    id: str
+    text: str
+
+
+class RerankRequest(BaseModel):
+    query: str
+    passages: list[RerankPassage] = Field(max_length=64)
+
+
+class RerankScore(BaseModel):
+    id: str
+    score: float
+
+
+class RerankResponse(BaseModel):
+    scores: list[RerankScore]
+
+
 class MLHealth(BaseModel):
     status: str
     device: str

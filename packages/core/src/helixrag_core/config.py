@@ -54,6 +54,20 @@ class Settings(BaseSettings):
     # connecteurs à secrets — validé à l'usage, pas au démarrage.
     fernet_key: SecretStr | None = None
 
+    # ── Retrieval & chat (003) ──
+    # Nombre de candidats par liste (vecteur / lexical) avant fusion RRF.
+    retrieval_top_k: int = Field(default=60, ge=1)
+    # Constante RRF standard (score = Σ 1/(k + rang)).
+    rrf_k: int = Field(default=60, ge=1)
+    # Passages soumis au reranker cross-encoder (top-40, R2).
+    rerank_top_n: int = Field(default=40, ge=1)
+    # Passages retenus au maximum après rerank + seuil.
+    retrieval_max_passages: int = Field(default=10, ge=1)
+    # Seuil de confiance post-rerank : sous ce score, chemin « aucune source » (FR-002).
+    retrieval_min_score: float = Field(default=0.3, ge=0.0, le=1.0)
+    # Longueur maximale d'une question utilisateur (edge case « question trop longue »).
+    chat_max_question_chars: int = Field(default=8000, ge=1)
+
     @field_validator("database_url")
     @classmethod
     def _database_url_not_empty(cls, value: str) -> str:

@@ -19,6 +19,9 @@ from helixrag_core.ml.schemas import (
     EmbedTextResponse,
     MLHealth,
     OcrResponse,
+    RerankPassage,
+    RerankRequest,
+    RerankResponse,
     TranscribeResponse,
     TranscriptSegmentOut,
 )
@@ -45,6 +48,10 @@ class MLClientProtocol(Protocol):
     async def ocr(self, image: bytes, filename: str = "image.png") -> OcrResponse: ...
 
     async def extract_document(self, data: bytes, filename: str) -> DocumentIR: ...
+
+    async def rerank(
+        self, query: str, passages: list[tuple[str, str]]
+    ) -> dict[str, float]: ...
 
 
 class MLClient:
@@ -98,8 +105,59 @@ class MLClient:
         response = await self._post("/extract/document", files={"file": (filename, data)})
         return DocumentIR.model_validate(response.json())
 
+    async def rerank(
+        self, query: str, passages: list[tuple[str, str]]
+    ) -> dict[str, float]:
+        """Score de pertinence croisé query x passage (BGE-reranker-v2-m3, ml-rerank.md).
+
+        `passages` = liste (id, texte), ≤64. Retourne {id: score}. Aucun passage → {}.
+        """
+        if not passages:
+            return {}
+        payload = RerankRequest(
+            query=query,
+            passages=[RerankPassage(id=pid, text=text) for pid, text in passages],
+        )
+        response = await self._post("/rerank", json=payload.model_dump())
+        parsed = RerankResponse.model_validate(response.json())
+        return {s.id: s.score for s in parsed.scores}
+
     async def aclose(self) -> None:
         await self._client.aclose()
+
+
+def _tokenize(text: str) -> set[str]:
+    return {t for t in "".join(c.lower() if c.isalnum() else " " for c in text).split() if t}
+
+
+# Mots vides (FR/EN) ignorés par le rerank déterministe : un vrai cross-encoder ne
+# récompense pas les correspondances de mots grammaticaux — le FakeML les écarte pour
+# que la pertinence reflète les termes de CONTENU (évite les faux positifs sur « de la
+# est … »).
+_STOPWORD_TEXT = (
+    "le la les un une des de du au aux et ou est sont as ai ce ces cette cet en dans "
+    "par pour sur sans avec que qui quoi quel quelle quels quelles ne pas plus se son "
+    "sa ses leur leurs il elle ils on nous vous the an of to in is are and or for "
+    "with what which how do does"
+)
+_STOPWORDS = frozenset(_STOPWORD_TEXT.split())
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {t for t in _tokenize(text) if len(t) > 2 and t not in _STOPWORDS}
+
+
+def deterministic_rerank_score(query: str, text: str) -> float:
+    """Score déterministe = recouvrement de tokens de CONTENU (Jaccard) query x passage.
+
+    Reproduit le contrat /rerank sans GPU : monotone avec la pertinence lexicale,
+    mots vides ignorés (comme un vrai cross-encoder), dans [0, 1], stable — suffisant
+    pour les tests de fusion/seuil et l'éval structurelle.
+    """
+    q, t = _content_tokens(query), _content_tokens(text)
+    if not q or not t:
+        return 0.0
+    return len(q & t) / len(q | t)
 
 
 def deterministic_vector(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
@@ -162,6 +220,11 @@ class FakeMLClient:
             if candidate.exists():
                 return DocumentIR.model_validate_json(candidate.read_text(encoding="utf-8"))
         raise MLClientError(f"aucune fixture IR pour {filename}")
+
+    async def rerank(
+        self, query: str, passages: list[tuple[str, str]]
+    ) -> dict[str, float]:
+        return {pid: deterministic_rerank_score(query, text) for pid, text in passages}
 
     async def aclose(self) -> None:
         return None

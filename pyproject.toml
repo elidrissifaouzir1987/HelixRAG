@@ -53,10 +53,18 @@ module = [
     "google.*",
     "google_auth_oauthlib.*",
     "googleapiclient.*",
+    "anthropic.*",
+    "openai.*",
+    "sse_starlette.*",
 ]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["apps/api/tests"]
-addopts = "-q"
+# Par défaut, les tests Postgres réels sont exclus (dev natif sans Docker) ; le job
+# CI dédié les active via `-m postgres` avec HELIXRAG_TEST_POSTGRES_URL renseigné.
+addopts = "-q -m 'not postgres'"
+markers = [
+    "postgres: nécessite un vrai Postgres+pgvector (HELIXRAG_TEST_POSTGRES_URL) — skip sinon",
+]

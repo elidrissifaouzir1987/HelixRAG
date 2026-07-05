@@ -195,3 +195,149 @@ export interface SourceUpdateInput {
   schedule?: string | null;
   status?: SourceStatus;
 }
+
+/* ------------------------------------------------------------------ */
+/* 003-retrieval-chat                                                  */
+/* ------------------------------------------------------------------ */
+
+export type MessageRole = 'user' | 'assistant';
+
+/** État d'un message assistant (contrat SSE). */
+export type MessageState = 'streaming' | 'complete' | 'interrupted' | 'error';
+
+/** Étiquettes indicatives d'un modèle (catalogue). */
+export type ModelTier = 'low' | 'medium' | 'high';
+
+/** Modèle du catalogue (GET /models). */
+export interface ModelOut {
+  id: string;
+  provider: string;
+  label: string;
+  quality: ModelTier;
+  speed: ModelTier;
+  price_in: number;
+  price_out: number;
+  available: boolean;
+}
+
+/** Compte d'usage d'un message (émis en fin de flux). */
+export interface UsageOut {
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+}
+
+/**
+ * Citation résolue côté serveur (FR-014) : lien message ↔ passage.
+ * `was_cited` distingue les passages réellement cités des passages fournis.
+ */
+export interface CitationOut {
+  rank: number;
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  doc_type: DocType;
+  snippet: string;
+  section_path: string[];
+  page: number | null;
+  t0: number | null;
+  t1: number | null;
+  version_no: number;
+  was_cited: boolean;
+}
+
+export interface MessageOut {
+  id: string;
+  position: number;
+  role: MessageRole;
+  content: string;
+  model_id: string | null;
+  usage: UsageOut | null;
+  state: MessageState;
+  duel_group: string | null;
+  citations: CitationOut[];
+  /** Suggestions de suivi (présentes sur le dernier message assistant complet). */
+  suggestions?: string[];
+}
+
+export interface ConversationOut {
+  id: string;
+  title: string | null;
+  model_id: string;
+  scope_collection_ids: string[];
+  updated_at: string;
+  message_count: number;
+}
+
+/** Corps de POST /conversations. */
+export interface ConversationCreateInput {
+  model_id: string;
+  scope_collection_ids?: string[];
+}
+
+/** Passage brut renvoyé par POST /search (panneau recherche). */
+export interface PassageOut {
+  chunk_id: string;
+  document: { id: string; title: string; doc_type: DocType };
+  text: string;
+  snippet: string;
+  score: number;
+  section_path: string[];
+  page: number | null;
+  t0: number | null;
+  t1: number | null;
+  version_no: number;
+}
+
+export interface SearchResultOut {
+  passages: PassageOut[];
+  timings_ms: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* Événements SSE du flux chat (contracts/sse.md)                      */
+/* ------------------------------------------------------------------ */
+
+export interface SseMessageStart {
+  message_id: string;
+  model_id: string;
+  duel_model_ids?: string[];
+}
+export interface SseCitations {
+  passages: CitationOut[];
+}
+export interface SseDelta {
+  text: string;
+  message_id?: string;
+}
+export interface SseCitationsFinal {
+  cited_ranks: number[];
+  message_id?: string;
+}
+export interface SseUsage extends UsageOut {
+  message_id?: string;
+}
+export interface SseSuggestions {
+  items: string[];
+}
+export interface SseDone {
+  message_id: string;
+  state: 'complete';
+}
+export interface SseError {
+  code: string;
+  message: string;
+  message_id?: string;
+}
+
+/** Callbacks typés d'un flux de réponse chat. */
+export interface ChatStreamHandlers {
+  onMessageStart?: (data: SseMessageStart) => void;
+  onCitations?: (data: SseCitations) => void;
+  onDelta?: (data: SseDelta) => void;
+  onCitationsFinal?: (data: SseCitationsFinal) => void;
+  onUsage?: (data: SseUsage) => void;
+  onSuggestions?: (data: SseSuggestions) => void;
+  onDone?: (data: SseDone) => void;
+  onError?: (data: SseError) => void;
+}

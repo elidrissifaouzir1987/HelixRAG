@@ -1,4 +1,15 @@
 from helixrag_core.models.audit import AuditLog
+from helixrag_core.models.chat import (
+    AnswerTrace,
+    Citation,
+    Conversation,
+    ConversationStatus,
+    CredentialStatus,
+    LLMCredential,
+    Message,
+    MessageRole,
+    MessageState,
+)
 from helixrag_core.models.collection import Collection, CollectionMember, CollectionRole
 from helixrag_core.models.document import (
     Chunk,
@@ -21,13 +32,18 @@ from helixrag_core.models.source import (
 from helixrag_core.models.user import RefreshSession, User, UserRole
 
 __all__ = [
+    "AnswerTrace",
     "AuditLog",
     "Chunk",
     "ChunkEntity",
     "ChunkKind",
+    "Citation",
     "Collection",
     "CollectionMember",
     "CollectionRole",
+    "Conversation",
+    "ConversationStatus",
+    "CredentialStatus",
     "DocType",
     "Document",
     "DocumentLocation",
@@ -38,6 +54,10 @@ __all__ = [
     "GraphEdge",
     "IngestJob",
     "JobStatus",
+    "LLMCredential",
+    "Message",
+    "MessageRole",
+    "MessageState",
     "RefreshSession",
     "RunStatus",
     "Source",

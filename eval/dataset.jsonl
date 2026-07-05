@@ -1,0 +1,20 @@
+{"id": "q01", "question": "Comment installer Ollama en local ?", "expected_doc": "Guide Ollama", "answer_keywords": ["ollama", "binaire", "installer"], "in_corpus": true}
+{"id": "q02", "question": "Quelle est la disponibilite du produit OMN-1005 ?", "expected_doc": "Catalogue produits", "answer_keywords": ["OMN-1005", "stock"], "in_corpus": true}
+{"id": "q03", "question": "Quel modele d'embeddings utilise la plateforme ?", "expected_doc": "Architecture", "answer_keywords": ["BGE-M3", "embeddings"], "in_corpus": true}
+{"id": "q04", "question": "Quel reranker est utilise pour le retrieval ?", "expected_doc": "Architecture", "answer_keywords": ["BGE-reranker", "cross-encoder"], "in_corpus": true}
+{"id": "q05", "question": "Comment les citations sont-elles construites ?", "expected_doc": "Citations", "answer_keywords": ["serveur", "passages", "numerotes"], "in_corpus": true}
+{"id": "q06", "question": "Quelle base de donnees est la source de verite ?", "expected_doc": "Architecture", "answer_keywords": ["postgres", "pgvector"], "in_corpus": true}
+{"id": "q07", "question": "Comment fonctionne la fusion des resultats de recherche ?", "expected_doc": "Fusion", "answer_keywords": ["RRF", "rang"], "in_corpus": true}
+{"id": "q08", "question": "Quel est le seuil de confiance par defaut du retrieval ?", "expected_doc": "Fusion", "answer_keywords": ["seuil", "0.3"], "in_corpus": true}
+{"id": "q09", "question": "Quels fournisseurs LLM sont supportes ?", "expected_doc": "Providers", "answer_keywords": ["anthropic", "openai", "ollama"], "in_corpus": true}
+{"id": "q10", "question": "Comment les cles API sont-elles stockees ?", "expected_doc": "Providers", "answer_keywords": ["fernet", "chiffrees", "write-only"], "in_corpus": true}
+{"id": "q11", "question": "Qu'est-ce que l'expansion de graphe apporte au retrieval ?", "expected_doc": "Fusion", "answer_keywords": ["entites", "voisins", "saut"], "in_corpus": true}
+{"id": "q12", "question": "Comment le scope des collections est-il applique ?", "expected_doc": "Permissions", "answer_keywords": ["collections", "requete", "scope"], "in_corpus": true}
+{"id": "q13", "question": "Que se passe-t-il quand aucune source ne couvre la question ?", "expected_doc": "Citations", "answer_keywords": ["aucune source", "explicite"], "in_corpus": true}
+{"id": "q14", "question": "Comment le flux de reponse est-il transmis au client ?", "expected_doc": "Architecture", "answer_keywords": ["SSE", "streaming"], "in_corpus": true}
+{"id": "q15", "question": "Comment un flux interrompu est-il gere ?", "expected_doc": "Citations", "answer_keywords": ["interrompue", "partiel", "relancable"], "in_corpus": true}
+{"id": "q16", "question": "Quelle est la capitale de l'Australie ?", "expected_doc": null, "answer_keywords": [], "in_corpus": false}
+{"id": "q17", "question": "Quel est le cours actuel du Bitcoin ?", "expected_doc": null, "answer_keywords": [], "in_corpus": false}
+{"id": "q18", "question": "Comment preparer une tarte tatin ?", "expected_doc": null, "answer_keywords": [], "in_corpus": false}
+{"id": "q19", "question": "Qui a remporte la coupe du monde 2022 ?", "expected_doc": null, "answer_keywords": [], "in_corpus": false}
+{"id": "q20", "question": "Quelle est la distance Terre-Lune ?", "expected_doc": null, "answer_keywords": [], "in_corpus": false}

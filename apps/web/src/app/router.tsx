@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { strings } from '../lib/strings';
+import { ChatPage } from '../pages/ChatPage';
 import { CollectionsPage } from '../pages/CollectionsPage';
 import { ConnectorsPage } from '../pages/ConnectorsPage';
 import { DocumentDetailPage } from '../pages/DocumentDetailPage';
@@ -18,7 +19,11 @@ export function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route index element={<Navigate to="/collections" replace />} />
+          {/* 003-retrieval-chat : le Chat est l'accueil de l'app connectée. */}
+          <Route index element={<Navigate to="/chat" replace />} />
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:conversationId" element={<ChatPage />} />
+
           <Route path="/collections" element={<CollectionsPage />} />
 
           <Route element={<RequireAdmin />}>
@@ -30,13 +35,12 @@ export function AppRoutes() {
           <Route path="/library/:id" element={<DocumentDetailPage />} />
           <Route path="/connectors" element={<ConnectorsPage />} />
 
-          {/* Sections à venir (003+) : accessibles par URL directe uniquement */}
-          <Route path="/chat" element={<PlaceholderPage title={strings.nav.chat} />} />
+          {/* Sections à venir (004+) : accessibles par URL directe uniquement */}
           <Route path="/graph" element={<PlaceholderPage title={strings.nav.graph} />} />
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/collections" replace />} />
+      <Route path="*" element={<Navigate to="/chat" replace />} />
     </Routes>
   );
 }

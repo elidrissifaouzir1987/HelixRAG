@@ -361,4 +361,90 @@ export const strings = {
     title: 'Bientôt disponible',
     description: 'Cette section arrivera dans une prochaine version d’Omniscia.',
   },
+
+  chat: {
+    title: 'Chat',
+    // Barre latérale des conversations
+    conversationsLabel: 'Conversations',
+    newConversation: 'Nouvelle conversation',
+    untitled: 'Conversation sans titre',
+    conversationsLoadError: 'Impossible de charger les conversations',
+    noConversations: 'Aucune conversation pour le moment.',
+    selectConversation: (title: string) => `Ouvrir « ${title} »`,
+
+    // Écran d'accueil (première conversation)
+    welcomeTitle: 'Interrogez votre corpus',
+    welcomeDescription:
+      'Posez une question en langage naturel : la réponse cite ses sources, passage par passage.',
+    examplesLabel: 'Exemples de questions',
+    examples: [
+      'Quels sont les résultats financiers du dernier trimestre ?',
+      'Résume les décisions de la dernière réunion produit.',
+      'Où est mentionné le code produit OMN-1005 ?',
+    ],
+
+    // Fil de discussion
+    threadLabel: 'Fil de discussion',
+    assistantLabel: 'Assistant',
+    youLabel: 'Vous',
+    thinking: 'Recherche dans le corpus…',
+    interruptedBadge: 'Réponse interrompue',
+    errorBadge: 'Réponse en erreur',
+    regenerate: 'Relancer',
+    suggestionsLabel: 'Questions de suivi',
+    modelOnMessage: (label: string) => `Modèle : ${label}`,
+    usageOnMessage: (tokens: number, cost: string) =>
+      `${tokens} jetons · ${cost}`,
+    copyCode: 'Copier le code',
+    codeCopied: 'Code copié',
+
+    // Zone de saisie
+    inputLabel: 'Votre question',
+    inputPlaceholder: 'Posez une question sur votre corpus…',
+    send: 'Envoyer',
+    stop: 'Arrêter',
+    sendHint: 'Entrée pour envoyer, Maj+Entrée pour un saut de ligne',
+    generationInProgress: 'Une réponse est déjà en cours de génération.',
+
+    // Panneau sources
+    sourcesLabel: 'Sources',
+    sourcesToggle: 'Afficher ou masquer les sources',
+    sourcesEmpty: 'Les sources de la réponse apparaîtront ici.',
+    noSourcesUsed: 'Aucune source utilisée pour cette réponse.',
+    providedNotCited: 'Fournie, non citée',
+    openDocument: 'Ouvrir le document',
+    citationBadgeLabel: (rank: number) => `Source ${rank}`,
+    rankLabel: (rank: number) => `[${rank}]`,
+    pageAnchor: (page: number) => `Page ${page}`,
+    sectionAnchor: (path: string) => path,
+
+    // Sélecteur de modèle
+    modelLabel: 'Modèle',
+    modelSelectorLabel: 'Choisir le modèle de la conversation',
+    modelUnavailable: 'indisponible',
+    modelChanged: 'Modèle mis à jour',
+    tierLabels: {
+      quality: 'Qualité',
+      speed: 'Vitesse',
+      price: 'Prix',
+    },
+    tierValues: {
+      low: 'faible',
+      medium: 'moyen',
+      high: 'élevé',
+    } as Record<string, string>,
+    localBadge: 'local',
+    noModels: 'Aucun modèle disponible.',
+    modelsLoadError: 'Impossible de charger les modèles',
+
+    // Erreurs de flux (codes du contrat SSE)
+    errors: {
+      provider_error: 'Le fournisseur du modèle a renvoyé une erreur. La conversation est intacte.',
+      generation_in_progress: 'Une réponse est déjà en cours de génération.',
+      content_too_long: 'Votre question dépasse la limite autorisée.',
+      local_model_unavailable:
+        'Le modèle local est indisponible : démarrez Ollama ou téléchargez le modèle.',
+      invalid_key: 'La clé du fournisseur est invalide ou expirée.',
+    } as Record<string, string>,
+  },
 } as const;

@@ -1,10 +1,14 @@
 import type {
   ChunkOut,
+  CitationOut,
   CollectionOut,
   ConnectorOut,
+  ConversationOut,
   DocumentDetailOut,
   DocumentOut,
   IngestJobOut,
+  MessageOut,
+  ModelOut,
   SourceOut,
   SourceRunOut,
   UserOut,
@@ -226,6 +230,118 @@ export const sourceGdriveUnauthorized: SourceOut = {
   cursor_summary: null,
   last_run: null,
   created_at: '2026-04-11T10:00:00Z',
+};
+
+/* ------------------------------------------------------------------ */
+/* 003-retrieval-chat                                                  */
+/* ------------------------------------------------------------------ */
+
+export const modelLocal: ModelOut = {
+  id: 'ollama/llama3.1',
+  provider: 'local',
+  label: 'Llama 3.1 (local)',
+  quality: 'medium',
+  speed: 'high',
+  price_in: 0,
+  price_out: 0,
+  available: true,
+};
+
+export const modelCloud: ModelOut = {
+  id: 'anthropic/claude',
+  provider: 'anthropic',
+  label: 'Claude',
+  quality: 'high',
+  speed: 'medium',
+  price_in: 3,
+  price_out: 15,
+  available: true,
+};
+
+export const modelUnavailable: ModelOut = {
+  id: 'openai/gpt',
+  provider: 'openai',
+  label: 'GPT (clé absente)',
+  quality: 'high',
+  speed: 'medium',
+  price_in: 2.5,
+  price_out: 10,
+  available: false,
+};
+
+export const models: ModelOut[] = [modelLocal, modelCloud, modelUnavailable];
+
+export const conversationA: ConversationOut = {
+  id: 'conv-1',
+  title: 'Résultats financiers',
+  model_id: 'ollama/llama3.1',
+  scope_collection_ids: [],
+  updated_at: '2026-07-05T10:00:00Z',
+  message_count: 2,
+};
+
+export const conversationB: ConversationOut = {
+  id: 'conv-2',
+  title: null,
+  model_id: 'ollama/llama3.1',
+  scope_collection_ids: ['c-1'],
+  updated_at: '2026-07-04T10:00:00Z',
+  message_count: 0,
+};
+
+export const citationCited: CitationOut = {
+  rank: 1,
+  chunk_id: 'ch-1',
+  document_id: 'd-1',
+  document_title: 'Rapport annuel 2025',
+  doc_type: 'pdf',
+  snippet: 'Le chiffre d’affaires a progressé de 18 % sur l’exercice.',
+  section_path: ['Résultats', 'Chiffre d’affaires'],
+  page: 7,
+  t0: null,
+  t1: null,
+  version_no: 2,
+  was_cited: true,
+};
+
+export const citationUncited: CitationOut = {
+  rank: 2,
+  chunk_id: 'ch-9',
+  document_id: 'd-2',
+  document_title: 'Notes de réunion',
+  doc_type: 'text',
+  snippet: 'Passage fourni au modèle mais non retenu dans la réponse.',
+  section_path: ['Divers'],
+  page: null,
+  t0: null,
+  t1: null,
+  version_no: 1,
+  was_cited: false,
+};
+
+export const messageUser: MessageOut = {
+  id: 'm-1',
+  position: 0,
+  role: 'user',
+  content: 'Quels sont les résultats financiers ?',
+  model_id: null,
+  usage: null,
+  state: 'complete',
+  duel_group: null,
+  citations: [],
+};
+
+export const messageAssistant: MessageOut = {
+  id: 'm-2',
+  position: 1,
+  role: 'assistant',
+  content: 'Le chiffre d’affaires a progressé de 18 % [1].',
+  model_id: 'ollama/llama3.1',
+  usage: { input_tokens: 1200, output_tokens: 80, cost_usd: 0 },
+  state: 'complete',
+  duel_group: null,
+  citations: [citationCited, citationUncited],
+  suggestions: ['Détaille la marge nette', 'Compare avec 2024'],
 };
 
 export const connectors: ConnectorOut[] = [

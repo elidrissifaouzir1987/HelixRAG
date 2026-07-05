@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import type { ComponentType } from 'react';
 import { Monogram } from '../components/Monogram';
 import {
@@ -32,7 +32,7 @@ interface NavEntry {
 }
 
 const sectionItems: NavEntry[] = [
-  { label: strings.nav.chat, icon: ChatIcon },
+  { label: strings.nav.chat, icon: ChatIcon, to: '/chat' },
   { label: strings.nav.library, icon: LibraryIcon, to: '/library' },
   { label: strings.nav.graph, icon: GraphIcon },
   { label: strings.nav.connectors, icon: PlugIcon, to: '/connectors' },
@@ -108,6 +108,9 @@ function UserMenu({ user }: { user: UserOut }) {
 export function AppShell() {
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.role === 'admin';
+  // Le Chat occupe toute la surface (mise en page 3 zones) ; les autres pages
+  // gardent le conteneur centré et l'espacement de lecture confortable.
+  const isFullBleed = useLocation().pathname.startsWith('/chat');
 
   return (
     <div className="flex h-dvh bg-canvas text-text-primary">
@@ -188,11 +191,17 @@ export function AppShell() {
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-8 py-10">
+      {isFullBleed ? (
+        <main className="flex min-w-0 flex-1 overflow-hidden">
           <Outlet />
-        </div>
-      </main>
+        </main>
+      ) : (
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-4xl px-8 py-10">
+            <Outlet />
+          </div>
+        </main>
+      )}
     </div>
   );
 }

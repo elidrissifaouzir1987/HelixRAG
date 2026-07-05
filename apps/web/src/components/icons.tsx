@@ -272,3 +272,12 @@ export function ExternalLinkIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function PanelRightIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M10 3v10" />
+    </svg>
+  );
+}

@@ -169,6 +169,20 @@
   animation: omniscia-toast-in var(--duration-base) var(--ease-smooth);
 }
 
+/*
+ * Coloration Shiki en double thème : la sortie porte les couleurs claires en propriété
+ * standard et les couleurs sombres en variables `--shiki-dark`. En thème sombre, on
+ * bascule sur ces variables (recommandation officielle Shiki « dual themes »).
+ */
+[data-theme='dark'] .shiki-block .shiki,
+[data-theme='dark'] .shiki-block .shiki span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
 /* Fond subtil de la page de connexion : deux halos d'accent très dilués */
 .login-bg {
   background-color: var(--bg);

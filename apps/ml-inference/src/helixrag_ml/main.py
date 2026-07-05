@@ -78,6 +78,25 @@ class EmbedTextResponse(BaseModel):
     model: str
 
 
+class RerankPassage(BaseModel):
+    id: str
+    text: str
+
+
+class RerankRequest(BaseModel):
+    query: str = Field(min_length=1)
+    passages: list[RerankPassage] = Field(min_length=1, max_length=64)
+
+
+class RerankScore(BaseModel):
+    id: str
+    score: float
+
+
+class RerankResponse(BaseModel):
+    scores: list[RerankScore]
+
+
 class OcrBox(BaseModel):
     text: str
     bbox: list[float]
@@ -157,6 +176,25 @@ async def embed_text(payload: EmbedTextRequest) -> EmbedTextResponse:
 
     vectors = await asyncio.to_thread(_encode)
     return EmbedTextResponse(vectors=vectors, dim=len(vectors[0]), model="bge-m3")
+
+
+@app.post("/rerank", response_model=RerankResponse)
+async def rerank(payload: RerankRequest) -> RerankResponse:
+    model = await registry.reranker.get()
+    passages = payload.passages
+
+    def _score() -> list[float]:
+        pairs = [(payload.query, p.text) for p in passages]
+        raw = model.predict(pairs, convert_to_numpy=True)
+        return [float(x) for x in raw]
+
+    scores = await asyncio.to_thread(_score)
+    return RerankResponse(
+        scores=[
+            RerankScore(id=p.id, score=s)
+            for p, s in zip(passages, scores, strict=True)
+        ]
+    )
 
 
 @app.post("/embed/image")

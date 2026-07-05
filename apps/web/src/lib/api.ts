@@ -4,6 +4,8 @@ import type {
   CollectionOut,
   ChunkOut,
   ConnectorOut,
+  ConversationCreateInput,
+  ConversationOut,
   DocType,
   DocumentDetailOut,
   DocumentOut,
@@ -11,8 +13,11 @@ import type {
   IngestJobOut,
   IngestJobStatus,
   MemberOut,
+  MessageOut,
+  ModelOut,
   Paginated,
   Role,
+  SearchResultOut,
   SessionOut,
   SourceCreateInput,
   SourceOut,
@@ -239,4 +244,22 @@ export const api = {
     request<SourceRunOut[]>(`/sources/${id}/runs${toQuery(params)}`),
   authorizeGdrive: (id: string, code: string) =>
     request<void>(`/sources/${id}/gdrive/authorize`, { method: 'POST', body: { code } }),
+
+  // 003-retrieval-chat — recherche, conversations, catalogue de modèles.
+  search: (input: { query: string; collection_ids?: string[]; limit?: number }) =>
+    request<SearchResultOut>('/search', { method: 'POST', body: input }),
+
+  listModels: () => request<ModelOut[]>('/models'),
+
+  listConversations: () => request<ConversationOut[]>('/conversations'),
+  createConversation: (input: ConversationCreateInput) =>
+    request<ConversationOut>('/conversations', { method: 'POST', body: input }),
+  updateConversation: (
+    id: string,
+    input: { title?: string; model_id?: string; scope_collection_ids?: string[] },
+  ) => request<ConversationOut>(`/conversations/${id}`, { method: 'PATCH', body: input }),
+  deleteConversation: (id: string) =>
+    request<void>(`/conversations/${id}`, { method: 'DELETE' }),
+  listMessages: (conversationId: string) =>
+    request<MessageOut[]>(`/conversations/${conversationId}/messages`),
 };

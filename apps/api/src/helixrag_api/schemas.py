@@ -219,3 +219,134 @@ class SyncOut(BaseModel):
 
 class GDriveAuthorizeIn(BaseModel):
     code: str = Field(min_length=1, max_length=2048)
+
+
+# ── Retrieval & chat (003) ───────────────────────────────────────────────────
+
+
+class DocumentRefOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    doc_type: DocType
+
+
+class PassageOut(BaseModel):
+    chunk_id: uuid.UUID
+    document: DocumentRefOut
+    text: str
+    snippet: str
+    score: float
+    section_path: list[str]
+    page: int | None
+    t0: float | None
+    t1: float | None
+    version_no: int
+
+
+class SearchIn(BaseModel):
+    query: str = Field(min_length=1, max_length=8000)
+    collection_ids: list[uuid.UUID] | None = None
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class SearchOut(BaseModel):
+    passages: list[PassageOut]
+    timings_ms: dict[str, float]
+
+
+class ConversationCreateIn(BaseModel):
+    model_id: str = Field(min_length=1, max_length=80)
+    scope_collection_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
+class ConversationPatchIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    model_id: str | None = Field(default=None, min_length=1, max_length=80)
+    scope_collection_ids: list[uuid.UUID] | None = None
+
+
+class ConversationOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    model_id: str
+    scope_collection_ids: list[uuid.UUID]
+    updated_at: datetime
+    message_count: int
+
+
+class CitationOut(BaseModel):
+    rank: int
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    document_title: str
+    doc_type: str
+    snippet: str
+    section_path: list[str]
+    page: int | None
+    t0: float | None
+    t1: float | None
+    version_no: int
+    was_cited: bool
+
+
+class MessageOut(BaseModel):
+    id: uuid.UUID
+    position: int
+    role: str
+    content: str
+    model_id: str | None
+    usage: dict[str, object] | None
+    state: str
+    duel_group: uuid.UUID | None
+    citations: list[CitationOut]
+
+
+class PostMessageIn(BaseModel):
+    content: str = Field(min_length=1, max_length=8000)
+    duel_model_id: str | None = Field(default=None, max_length=80)
+
+
+class ModelOut(BaseModel):
+    id: str
+    provider: str
+    label: str
+    quality: str
+    speed: str
+    price_in: float
+    price_out: float
+    available: bool
+
+
+class ProviderOut(BaseModel):
+    provider: str
+    status: str
+    verified_at: datetime | None
+    base_url: str | None
+
+
+class ProviderPutIn(BaseModel):
+    api_key: str = Field(min_length=1, max_length=4096)
+    base_url: str | None = Field(default=None, max_length=300)
+
+
+class ProviderVerifyOut(BaseModel):
+    status: str
+
+
+class TranscriptSegmentApiOut(BaseModel):
+    t0: float | None
+    t1: float | None
+    text: str
+    chunk_id: uuid.UUID
+
+
+class TranscriptOut(BaseModel):
+    segments: list[TranscriptSegmentApiOut]
+
+
+class AnswerTraceOut(BaseModel):
+    message_id: uuid.UUID
+    rewritten_queries: list[str]
+    candidates: list[dict[str, object]]
+    kept: list[str]
+    timings_ms: dict[str, float]

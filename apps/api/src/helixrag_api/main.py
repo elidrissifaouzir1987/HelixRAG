@@ -16,12 +16,17 @@ from fastapi.responses import JSONResponse
 from helixrag_api.routers import (
     auth,
     collections,
+    conversations,
     documents,
     health,
     ingest_jobs,
+    providers,
+    search,
     sources,
+    traces,
     uploads,
     users,
+    viewer,
 )
 from helixrag_core.config import Settings, load_settings
 from helixrag_core.db import Base, create_db_engine, create_session_factory
@@ -235,6 +240,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ingest_jobs.router,
         documents.router,
         sources.router,
+        search.router,
+        conversations.router,
+        providers.models_router,
+        providers.providers_router,
+        viewer.router,
+        traces.router,
     ):
         app.include_router(router, prefix="/api/v1")
 

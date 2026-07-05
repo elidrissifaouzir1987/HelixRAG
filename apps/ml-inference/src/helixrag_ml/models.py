@@ -23,6 +23,9 @@ SIGLIP_MODEL_IDS = [
 ]
 WHISPER_MODEL_ID = os.environ.get("HELIXRAG_ML_WHISPER_MODEL", "large-v3")
 DIARIZATION_MODEL_ID = "pyannote/speaker-diarization-3.1"
+RERANKER_MODEL_ID = os.environ.get(
+    "HELIXRAG_ML_RERANKER_MODEL", "BAAI/bge-reranker-v2-m3"
+)
 
 
 class ModelLoadError(RuntimeError):
@@ -78,6 +81,16 @@ def _load_embeddings() -> Any:
     from sentence_transformers import SentenceTransformer
 
     return SentenceTransformer(EMBED_MODEL_ID, device=_detect_device())
+
+
+def _load_reranker() -> Any:
+    """Cross-encoder de reranking (bge-reranker-v2-m3) — GPU si disponible.
+
+    Renvoie des scores de pertinence croisés query×passage (logits bruts).
+    """
+    from sentence_transformers import CrossEncoder
+
+    return CrossEncoder(RERANKER_MODEL_ID, device=_detect_device())
 
 
 def _load_siglip() -> Any:
@@ -152,6 +165,7 @@ def _load_docling() -> Any:
 class Registry:
     def __init__(self) -> None:
         self.embeddings = LazyModel("embeddings(bge-m3)", _load_embeddings)
+        self.reranker = LazyModel("reranker(bge-reranker-v2-m3)", _load_reranker)
         self.image = LazyModel("image(siglip)", _load_siglip)
         self.whisper = LazyModel(f"whisper({WHISPER_MODEL_ID})", _load_whisper)
         self.diarization = LazyModel("diarization(pyannote-3.1)", _load_diarization)
@@ -161,6 +175,7 @@ class Registry:
     def health_models(self) -> dict[str, bool]:
         return {
             "embeddings": self.embeddings.loaded,
+            "reranker": self.reranker.loaded,
             "image": self.image.loaded,
             "whisper": self.whisper.loaded,
             "diarization": self.diarization.loaded,

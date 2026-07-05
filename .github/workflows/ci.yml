@@ -25,6 +25,39 @@ jobs:
         working-directory: apps/api
         run: uv run alembic upgrade head --sql > /dev/null
 
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: helixrag
+          POSTGRES_PASSWORD: helixrag
+          POSTGRES_DB: helixrag
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U helixrag"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      HELIXRAG_DATABASE_URL: postgresql+asyncpg://helixrag:helixrag@localhost:5432/helixrag
+      HELIXRAG_TEST_POSTGRES_URL: postgresql+asyncpg://helixrag:helixrag@localhost:5432/helixrag
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - name: Sync workspace
+        run: uv sync
+      - name: Alembic upgrade head (Postgres réel)
+        working-directory: apps/api
+        run: uv run alembic upgrade head
+      - name: Pytest (retrieval Postgres réel)
+        run: uv run pytest -m postgres
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
