@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "title": "Budget",
+    "author": null,
+    "created": null,
+    "modified": null,
+    "language": "fr",
+    "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "page_count": null,
+    "duration_seconds": null,
+    "extra": {}
+  },
+  "blocks": [
+    {
+      "page": null,
+      "section_path": [
+        "Feuille1"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Feuille1"
+    },
+    {
+      "page": null,
+      "section_path": [
+        "Feuille1"
+      ],
+      "kind": "table",
+      "rows": [
+        [
+          "Catégorie",
+          "Prévu",
+          "Réalisé"
+        ],
+        [
+          "Infrastructure",
+          "10 000",
+          "9 400"
+        ],
+        [
+          "Modèles",
+          "0",
+          "0"
+        ],
+        [
+          "Total",
+          "10 000",
+          "9 400"
+        ]
+      ],
+      "caption": null
+    }
+  ],
+  "warnings": []
+}

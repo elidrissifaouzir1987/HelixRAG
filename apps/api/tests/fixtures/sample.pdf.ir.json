@@ -1,0 +1,99 @@
+{
+  "metadata": {
+    "title": "Rapport trimestriel",
+    "author": "Équipe Omniscia",
+    "created": "2026-01-15",
+    "modified": null,
+    "language": "fr",
+    "mime_type": "application/pdf",
+    "page_count": 2,
+    "duration_seconds": null,
+    "extra": {}
+  },
+  "blocks": [
+    {
+      "page": 1,
+      "section_path": [
+        "Introduction"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Introduction"
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Introduction"
+      ],
+      "kind": "paragraph",
+      "text": "Le pipeline d'ingestion transforme chaque document en une représentation intermédiaire structurée, puis en passages consultables ancrés dans leur section et leur page d'origine, sans aucune requête sortante."
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Introduction"
+      ],
+      "kind": "paragraph",
+      "text": "Le pipeline d'ingestion transforme chaque document en une représentation intermédiaire structurée, puis en passages consultables ancrés dans leur section et leur page d'origine, sans aucune requête sortante."
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Introduction",
+        "Résultats"
+      ],
+      "kind": "heading",
+      "level": 2,
+      "text": "Résultats"
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Introduction",
+        "Résultats"
+      ],
+      "kind": "table",
+      "rows": [
+        [
+          "Trimestre",
+          "Chiffre d'affaires",
+          "Marge"
+        ],
+        [
+          "T1",
+          "120",
+          "18 %"
+        ],
+        [
+          "T2",
+          "135",
+          "21 %"
+        ]
+      ],
+      "caption": "Résultats financiers"
+    },
+    {
+      "page": 2,
+      "section_path": [],
+      "kind": "page_break"
+    },
+    {
+      "page": 2,
+      "section_path": [
+        "Conclusion"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Conclusion"
+    },
+    {
+      "page": 2,
+      "section_path": [
+        "Conclusion"
+      ],
+      "kind": "paragraph",
+      "text": "The ingestion pipeline turns every document into a structured intermediate representation and then into retrievable passages anchored to their section and page, without any outbound network call whatsoever."
+    }
+  ],
+  "warnings": []
+}

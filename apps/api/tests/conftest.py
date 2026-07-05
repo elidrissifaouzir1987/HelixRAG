@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -11,10 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from helixrag_api.main import create_app
 from helixrag_core.config import Settings
+from helixrag_core.ml.client import FakeMLClient
 
 ADMIN_EMAIL = "admin@test.dev"
 ADMIN_PASSWORD = "admin-password-123"
 USER_PASSWORD = "password-1234"
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture(autouse=True)
@@ -26,7 +30,7 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,
         env="test",
@@ -35,6 +39,7 @@ def settings() -> Settings:
         admin_email=ADMIN_EMAIL,
         admin_password=ADMIN_PASSWORD,
         cookie_secure=False,
+        blob_dir=str(tmp_path / "blobs"),
     )
 
 
@@ -57,6 +62,18 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def session(app: FastAPI) -> AsyncIterator[AsyncSession]:
     async with app.state.session_factory() as db_session:
         yield db_session
+
+
+@pytest.fixture
+def fake_ml(app: FastAPI) -> FakeMLClient:
+    """Installe un FakeMLClient (rejouant les IR de fixtures) sur app.state.
+
+    Doit être demandée AVANT de lancer un upload : le handler d'ingestion lit
+    app.state.ml_client au moment de l'exécution du job.
+    """
+    fake = FakeMLClient(ir_fixtures_dir=FIXTURES_DIR)
+    app.state.ml_client = fake
+    return fake
 
 
 def bearer(token: str) -> dict[str, str]:

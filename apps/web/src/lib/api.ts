@@ -1,6 +1,21 @@
 import { ApiError, messageForCode } from './errors';
 import { strings } from './strings';
-import type { CollectionOut, MemberOut, Role, SessionOut, UserOut } from './types';
+import type {
+  CollectionOut,
+  ChunkOut,
+  DocType,
+  DocumentDetailOut,
+  DocumentOut,
+  DocumentStatus,
+  IngestJobOut,
+  IngestJobStatus,
+  MemberOut,
+  Paginated,
+  Role,
+  SessionOut,
+  SourceOut,
+  UserOut,
+} from './types';
 
 /**
  * Client REST typé pour /api/v1 (contrats 001-socle).
@@ -64,6 +79,9 @@ interface RequestOptions {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, skipRefresh = false } = options;
+  // Multipart : le navigateur pose lui-même le Content-Type (avec boundary),
+  // ne JAMAIS le définir manuellement pour un FormData.
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
   let response: Response;
   try {
@@ -71,10 +89,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       method,
       credentials: 'include',
       headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError('network', 0, strings.errors.network);
@@ -123,6 +141,26 @@ export function refreshSession(): Promise<SessionOut | null> {
   return refreshPromise;
 }
 
+/** Construit une query string en ignorant les valeurs vides/absentes. */
+function toQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const encoded = search.toString();
+  return encoded ? `?${encoded}` : '';
+}
+
+export type ListDocumentsParams = {
+  doc_type?: DocType;
+  source_id?: string;
+  collection_id?: string;
+  status?: DocumentStatus;
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
 export const api = {
   // Auth
   login: (email: string, password: string) =>
@@ -159,4 +197,30 @@ export const api = {
     }),
   removeMember: (collectionId: string, userId: string) =>
     request<void>(`/collections/${collectionId}/members/${userId}`, { method: 'DELETE' }),
+
+  // Uploads (002) — multipart, un job d'ingestion par fichier
+  uploadFiles: (collectionId: string, files: File[]) => {
+    const form = new FormData();
+    form.append('collection_id', collectionId);
+    for (const file of files) form.append('files', file);
+    return request<{ jobs: IngestJobOut[] }>('/uploads', { method: 'POST', body: form });
+  },
+
+  // File d'ingestion (002)
+  listIngestJobs: (params: { status?: IngestJobStatus; collection_id?: string } = {}) =>
+    request<IngestJobOut[]>(`/ingest/jobs${toQuery(params)}`),
+  retryIngestJob: (id: string) =>
+    request<IngestJobOut>(`/ingest/jobs/${id}/retry`, { method: 'POST' }),
+
+  // Documents / Bibliothèque (002)
+  listDocuments: (params: ListDocumentsParams = {}) =>
+    request<Paginated<DocumentOut>>(`/documents${toQuery(params)}`),
+  getDocument: (id: string) => request<DocumentDetailOut>(`/documents/${id}`),
+  listChunks: (
+    documentId: string,
+    params: { version_no?: number; limit?: number; offset?: number } = {},
+  ) => request<Paginated<ChunkOut>>(`/documents/${documentId}/chunks${toQuery(params)}`),
+
+  // Sources / connecteurs (002 — lecture seule côté UI pour l'instant)
+  listSources: () => request<SourceOut[]>('/sources'),
 };

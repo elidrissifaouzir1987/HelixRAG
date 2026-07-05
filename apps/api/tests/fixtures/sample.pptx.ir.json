@@ -1,0 +1,64 @@
+{
+  "metadata": {
+    "title": "Présentation produit",
+    "author": null,
+    "created": null,
+    "modified": null,
+    "language": "fr",
+    "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "page_count": 2,
+    "duration_seconds": null,
+    "extra": {}
+  },
+  "blocks": [
+    {
+      "page": 1,
+      "section_path": [
+        "Vision"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Vision"
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Vision"
+      ],
+      "kind": "paragraph",
+      "text": "Une base de connaissances vivante et locale."
+    },
+    {
+      "page": 1,
+      "section_path": [
+        "Vision",
+        "Notes"
+      ],
+      "kind": "paragraph",
+      "text": "Note du présentateur : insister sur le fonctionnement hors-ligne."
+    },
+    {
+      "page": 2,
+      "section_path": [],
+      "kind": "page_break"
+    },
+    {
+      "page": 2,
+      "section_path": [
+        "Feuille de route"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Feuille de route"
+    },
+    {
+      "page": 2,
+      "section_path": [
+        "Feuille de route"
+      ],
+      "kind": "paragraph",
+      "text": "The ingestion pipeline turns every document into a structured intermediate representation and then into retrievable passages anchored to their section and page, without any outbound network call whatsoever."
+    }
+  ],
+  "warnings": []
+}

@@ -29,7 +29,9 @@ dev = [
 line-length = 100
 target-version = "py313"
 src = ["packages/core/src", "apps/api/src", "apps/workers/src"]
-extend-exclude = ["apps/web", "apps/api/alembic/versions"]
+# apps/ml-inference est un projet uv SÉPARÉ (torch cu128, R4) : il a sa propre
+# chaîne d'outils et n'est pas linté par le tooling du workspace racine.
+extend-exclude = ["apps/web", "apps/ml-inference", "apps/api/alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

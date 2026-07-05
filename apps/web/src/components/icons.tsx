@@ -132,3 +132,82 @@ export function ChevronsUpDownIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function ArrowLeftIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M13 8H3M7 4 3 8l4 4" />
+    </svg>
+  );
+}
+
+export function UploadIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M8 10V2.5M4.8 5.2 8 2l3.2 3.2" />
+      <path d="M2.5 10.5v2A1.5 1.5 0 0 0 4 14h8a1.5 1.5 0 0 0 1.5-1.5v-2" />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m13.5 13.5-3.3-3.3" />
+    </svg>
+  );
+}
+
+export function FileTextIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M4 2h5l3.5 3.5V13A1 1 0 0 1 11.5 14h-7A1 1 0 0 1 3.5 13V3A1 1 0 0 1 4 2Z" />
+      <path d="M9 2v3.5h3.5M6 8.5h4M6 11h4" />
+    </svg>
+  );
+}
+
+export function TableIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <rect x="2.5" y="3" width="11" height="10" rx="1" />
+      <path d="M2.5 6.5h11M6.5 6.5V13" />
+    </svg>
+  );
+}
+
+export function ImageIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <circle cx="6" cy="6.5" r="1.2" />
+      <path d="m2.5 11 3-3 2.5 2.5L10.5 8l3 3" />
+    </svg>
+  );
+}
+
+export function WaveIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M2.5 6.5v3M5.25 4.5v7M8 2.5v11M10.75 4.5v7M13.5 6.5v3" />
+    </svg>
+  );
+}
+
+export function FilmIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="m6.8 6 3.2 2-3.2 2Z" />
+    </svg>
+  );
+}
+
+export function CodeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="m5.5 5-3 3 3 3M10.5 5l3 3-3 3" />
+    </svg>
+  );
+}

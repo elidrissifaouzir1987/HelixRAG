@@ -24,16 +24,19 @@ import { strings } from '../lib/strings';
 import type { UserOut } from '../lib/types';
 import { useAuthStore } from '../stores/auth';
 
-interface UpcomingItem {
+interface NavEntry {
   label: string;
   icon: ComponentType<{ size?: number; className?: string }>;
+  /** Route active ; absente = section à venir (badge, non cliquable). */
+  to?: string;
 }
 
-const upcomingItems: UpcomingItem[] = [
+const sectionItems: NavEntry[] = [
   { label: strings.nav.chat, icon: ChatIcon },
-  { label: strings.nav.library, icon: LibraryIcon },
+  { label: strings.nav.library, icon: LibraryIcon, to: '/library' },
   { label: strings.nav.graph, icon: GraphIcon },
-  { label: strings.nav.connectors, icon: PlugIcon },
+  { label: strings.nav.connectors, icon: PlugIcon, to: '/connectors' },
+  { label: strings.nav.collections, icon: FolderIcon, to: '/collections' },
 ];
 
 const navItemBase =
@@ -119,36 +122,37 @@ export function AppShell() {
 
         <nav aria-label={strings.nav.sections} className="flex-1 overflow-y-auto px-2 py-2">
           <ul className="flex flex-col gap-0.5">
-            {upcomingItems.map(({ label, icon: Icon }) => (
+            {sectionItems.map(({ label, icon: Icon, to }) => (
               <li key={label}>
-                <span
-                  aria-disabled="true"
-                  className={cn(navItemBase, 'cursor-not-allowed font-normal text-text-muted')}
-                >
-                  <Icon className="shrink-0" />
-                  {label}
-                  <span className="ml-auto rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">
-                    {strings.common.comingSoon}
+                {to ? (
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) =>
+                      cn(
+                        navItemBase,
+                        isActive
+                          ? 'bg-accent-soft text-accent'
+                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                      )
+                    }
+                  >
+                    <Icon className="shrink-0" />
+                    {label}
+                  </NavLink>
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className={cn(navItemBase, 'cursor-not-allowed font-normal text-text-muted')}
+                  >
+                    <Icon className="shrink-0" />
+                    {label}
+                    <span className="ml-auto rounded-full border border-border px-2 py-0.5 text-xs text-text-secondary">
+                      {strings.common.comingSoon}
+                    </span>
                   </span>
-                </span>
+                )}
               </li>
             ))}
-            <li>
-              <NavLink
-                to="/collections"
-                className={({ isActive }) =>
-                  cn(
-                    navItemBase,
-                    isActive
-                      ? 'bg-accent-soft text-accent'
-                      : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                  )
-                }
-              >
-                <FolderIcon className="shrink-0" />
-                {strings.nav.collections}
-              </NavLink>
-            </li>
           </ul>
 
           {isAdmin && (

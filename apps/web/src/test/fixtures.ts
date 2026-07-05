@@ -1,4 +1,12 @@
-import type { CollectionOut, UserOut } from '../lib/types';
+import type {
+  ChunkOut,
+  CollectionOut,
+  DocumentDetailOut,
+  DocumentOut,
+  IngestJobOut,
+  SourceOut,
+  UserOut,
+} from '../lib/types';
 
 export const adminUser: UserOut = {
   id: 'u-admin',
@@ -32,4 +40,147 @@ export const collectionB: CollectionOut = {
   description: null,
   member_count: 1,
   created_at: '2026-03-15T10:00:00Z',
+};
+
+/* ------------------------------------------------------------------ */
+/* 002-ingestion                                                       */
+/* ------------------------------------------------------------------ */
+
+export const documentPdf: DocumentOut = {
+  id: 'd-1',
+  title: 'Rapport annuel 2025',
+  doc_type: 'pdf',
+  status: 'active',
+  collection: { id: 'c-1', name: 'Projets internes' },
+  locations_count: 2,
+  current_version_no: 2,
+  created_at: '2026-04-01T10:00:00Z',
+  updated_at: '2026-04-10T10:00:00Z',
+};
+
+export const documentAudio: DocumentOut = {
+  id: 'd-2',
+  title: 'Réunion produit — mars',
+  doc_type: 'audio',
+  status: 'removed',
+  collection: { id: 'c-1', name: 'Projets internes' },
+  locations_count: 1,
+  current_version_no: 1,
+  created_at: '2026-03-20T10:00:00Z',
+  updated_at: '2026-03-20T10:00:00Z',
+};
+
+export const documentDetail: DocumentDetailOut = {
+  ...documentPdf,
+  meta: { author: 'Équipe finance', lang: 'fr' },
+  locations: [
+    {
+      source_name: 'Upload manuel',
+      connector_slug: 'upload',
+      path: 'rapport-annuel-2025.pdf',
+      last_seen_at: '2026-04-01T10:00:00Z',
+    },
+    {
+      source_name: 'Drive équipe',
+      connector_slug: 'gdrive',
+      path: '/Finance/rapport-annuel-2025.pdf',
+      last_seen_at: '2026-04-10T10:00:00Z',
+    },
+  ],
+  versions: [
+    { version_no: 2, created_at: '2026-04-10T10:00:00Z', is_current: true, content_hash: 'abcdef123456ffff' },
+    { version_no: 1, created_at: '2026-04-01T10:00:00Z', is_current: false, content_hash: '0011223344556677' },
+  ],
+};
+
+export const chunkTable: ChunkOut = {
+  id: 'ch-1',
+  position: 0,
+  kind: 'table',
+  text: 'Chiffre d’affaires par trimestre — T1 120, T2 135, T3 150, T4 180.',
+  section_path: ['Résultats', 'Chiffre d’affaires'],
+  page: 4,
+  t0: null,
+  t1: null,
+  lang: 'fr',
+  summary: 'Croissance trimestrielle régulière du chiffre d’affaires.',
+  entities: [{ name: 'Direction financière', kind: 'org' }],
+  is_duplicate: false,
+};
+
+export const chunkAudio: ChunkOut = {
+  id: 'ch-2',
+  position: 1,
+  kind: 'av',
+  text: 'Bonjour à tous, commençons par le point sur la feuille de route produit.',
+  section_path: [],
+  page: null,
+  t0: 75,
+  t1: 128,
+  lang: 'fr',
+  summary: null,
+  entities: [],
+  is_duplicate: false,
+};
+
+export const jobRunning: IngestJobOut = {
+  id: 'j-1',
+  filename: 'rapport-annuel-2025.pdf',
+  status: 'running',
+  stage: 'extract',
+  progress: 0.4,
+  error: null,
+  document_id: null,
+  source_id: 's-upload',
+  collection_id: 'c-1',
+  created_at: '2026-04-01T10:00:00Z',
+  updated_at: '2026-04-01T10:01:00Z',
+};
+
+export const jobFailed: IngestJobOut = {
+  id: 'j-2',
+  filename: 'archive-corrompue.docx',
+  status: 'failed',
+  stage: null,
+  progress: 0,
+  error: 'Le fichier semble corrompu et ne peut être lu.',
+  document_id: null,
+  source_id: 's-upload',
+  collection_id: 'c-1',
+  created_at: '2026-04-01T10:00:00Z',
+  updated_at: '2026-04-01T10:02:00Z',
+};
+
+export const jobDone: IngestJobOut = {
+  id: 'j-3',
+  filename: 'notes-reunion.md',
+  status: 'done',
+  stage: 'index',
+  progress: 1,
+  error: null,
+  document_id: 'd-3',
+  source_id: 's-upload',
+  collection_id: 'c-1',
+  created_at: '2026-04-01T09:00:00Z',
+  updated_at: '2026-04-01T09:05:00Z',
+};
+
+export const sourceFolder: SourceOut = {
+  id: 's-1',
+  connector_slug: 'folder',
+  name: 'Dossier partagé',
+  collection: { id: 'c-1', name: 'Projets internes' },
+  config: {},
+  schedule: null,
+  status: 'active',
+  cursor_summary: null,
+  last_run: {
+    id: 'r-1',
+    started_at: '2026-04-10T08:00:00Z',
+    finished_at: '2026-04-10T08:02:00Z',
+    status: 'success',
+    stats: { added: 3 },
+    error: null,
+  },
+  created_at: '2026-04-01T10:00:00Z',
 };

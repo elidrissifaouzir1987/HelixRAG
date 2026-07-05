@@ -1,0 +1,72 @@
+{
+  "metadata": {
+    "title": "Note de service",
+    "author": "Direction",
+    "created": null,
+    "modified": null,
+    "language": "fr",
+    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "page_count": null,
+    "duration_seconds": null,
+    "extra": {}
+  },
+  "blocks": [
+    {
+      "page": null,
+      "section_path": [
+        "Objet"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Objet"
+    },
+    {
+      "page": null,
+      "section_path": [
+        "Objet"
+      ],
+      "kind": "paragraph",
+      "text": "Le pipeline d'ingestion transforme chaque document en une représentation intermédiaire structurée, puis en passages consultables ancrés dans leur section et leur page d'origine, sans aucune requête sortante."
+    },
+    {
+      "page": null,
+      "section_path": [
+        "Détail"
+      ],
+      "kind": "heading",
+      "level": 1,
+      "text": "Détail"
+    },
+    {
+      "page": null,
+      "section_path": [
+        "Détail"
+      ],
+      "kind": "paragraph",
+      "text": "Le pipeline d'ingestion transforme chaque document en une représentation intermédiaire structurée, puis en passages consultables ancrés dans leur section et leur page d'origine, sans aucune requête sortante."
+    },
+    {
+      "page": null,
+      "section_path": [
+        "Détail"
+      ],
+      "kind": "table",
+      "rows": [
+        [
+          "Poste",
+          "Montant"
+        ],
+        [
+          "Licences",
+          "4 200"
+        ],
+        [
+          "Support",
+          "1 100"
+        ]
+      ],
+      "caption": null
+    }
+  ],
+  "warnings": []
+}

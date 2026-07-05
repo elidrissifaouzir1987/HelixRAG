@@ -62,3 +62,30 @@ class RateLimitedError(AppError):
     code = "rate_limited"
     status = 429
     default_message = "Trop de tentatives, réessayez dans une minute"
+
+
+# ── Ingestion (002) ──
+
+
+class UnsupportedFormatError(AppError):
+    code = "unsupported_format"
+    status = 415
+    default_message = "Format de fichier non supporté"
+
+
+class FileTooLargeError(AppError):
+    code = "file_too_large"
+    status = 413
+    default_message = "Fichier trop volumineux"
+
+
+class SyncInProgressError(AppError):
+    code = "sync_in_progress"
+    status = 409
+    default_message = "Une synchronisation est déjà en cours pour cette source"
+
+
+class JobNotRetryableError(AppError):
+    code = "job_not_retryable"
+    status = 409
+    default_message = "Seuls les travaux en échec peuvent être relancés"

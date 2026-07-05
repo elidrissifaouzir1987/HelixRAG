@@ -1,4 +1,7 @@
-/** Types du contrat REST v1 (specs/001-socle/contracts/api.md). */
+/**
+ * Types du contrat REST v1 (specs/001-socle/contracts/api.md
+ * + specs/002-ingestion/contracts/api.md).
+ */
 
 export type Role = 'admin' | 'member' | 'viewer';
 
@@ -27,4 +30,121 @@ export interface MemberOut {
 export interface SessionOut {
   access_token: string;
   user: UserOut;
+}
+
+/* ------------------------------------------------------------------ */
+/* 002-ingestion                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Référence légère à une collection (imbriquée dans documents/sources). */
+export interface CollectionRef {
+  id: string;
+  name: string;
+}
+
+export type DocType = 'pdf' | 'office' | 'text' | 'image' | 'audio' | 'video' | 'code';
+
+export type DocumentStatus = 'active' | 'removed';
+
+export type IngestJobStatus = 'pending' | 'running' | 'done' | 'failed';
+
+export type ChunkKind = 'text' | 'table' | 'code' | 'image' | 'av';
+
+export type SourceStatus = 'active' | 'paused' | 'error';
+
+export type SourceRunStatus = 'running' | 'success' | 'error';
+
+/** Enveloppe paginée `{items, total}` des listes 002. */
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+}
+
+export interface DocumentOut {
+  id: string;
+  title: string;
+  doc_type: DocType;
+  status: DocumentStatus;
+  collection: CollectionRef;
+  locations_count: number;
+  current_version_no: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentLocationOut {
+  source_name: string;
+  connector_slug: string;
+  path: string;
+  last_seen_at: string;
+}
+
+export interface DocumentVersionOut {
+  version_no: number;
+  created_at: string;
+  is_current: boolean;
+  content_hash: string;
+}
+
+export interface DocumentDetailOut extends DocumentOut {
+  meta: Record<string, unknown>;
+  locations: DocumentLocationOut[];
+  versions: DocumentVersionOut[];
+}
+
+export interface EntityRef {
+  name: string;
+  kind: string;
+}
+
+export interface ChunkOut {
+  id: string;
+  position: number;
+  kind: ChunkKind;
+  text: string;
+  section_path: string[];
+  page: number | null;
+  t0: number | null;
+  t1: number | null;
+  lang: string | null;
+  summary: string | null;
+  entities: EntityRef[];
+  is_duplicate: boolean;
+}
+
+export interface IngestJobOut {
+  id: string;
+  filename: string;
+  status: IngestJobStatus;
+  stage: string | null;
+  /** Progression 0–1. */
+  progress: number;
+  error: string | null;
+  document_id: string | null;
+  source_id: string;
+  collection_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SourceRunOut {
+  id: string;
+  started_at: string;
+  finished_at: string | null;
+  status: SourceRunStatus;
+  stats: Record<string, number>;
+  error: string | null;
+}
+
+export interface SourceOut {
+  id: string;
+  connector_slug: string;
+  name: string;
+  collection: CollectionRef;
+  config: Record<string, unknown>;
+  schedule: string | null;
+  status: SourceStatus;
+  cursor_summary: string | null;
+  last_run: SourceRunOut | null;
+  created_at: string;
 }

@@ -1,0 +1,5 @@
+Note interne sur l'ingestion.
+
+Ce fichier texte brut ne contient aucune structure : chaque paragraphe devient un passage.
+
+Second paragraphe pour vérifier le regroupement.

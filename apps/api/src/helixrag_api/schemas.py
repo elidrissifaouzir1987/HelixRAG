@@ -6,6 +6,8 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from helixrag_core.models import CollectionRole, UserRole
+from helixrag_core.models.document import ChunkKind, DocType, DocumentStatus
+from helixrag_core.models.source import JobStatus
 
 
 class LoginIn(BaseModel):
@@ -74,3 +76,98 @@ class HealthOut(BaseModel):
     status: str
     checks: dict[str, bool | None]
     version: str
+
+
+# ── Ingestion (002) ──────────────────────────────────────────────────────────
+
+
+class IngestJobOut(BaseModel):
+    id: uuid.UUID
+    filename: str
+    status: JobStatus
+    stage: str | None
+    progress: float
+    error: str | None
+    document_id: uuid.UUID | None
+    source_id: uuid.UUID
+    collection_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class UploadResponse(BaseModel):
+    jobs: list[IngestJobOut]
+
+
+class ConnectorOut(BaseModel):
+    slug: str
+    title: str
+    description: str
+    config_schema: dict[str, object]
+
+
+class CollectionRefOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    doc_type: DocType
+    status: DocumentStatus
+    collection: CollectionRefOut
+    locations_count: int
+    current_version_no: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DocumentListOut(BaseModel):
+    items: list[DocumentOut]
+    total: int
+
+
+class LocationOut(BaseModel):
+    source_name: str
+    connector_slug: str
+    path: str
+    last_seen_at: datetime
+
+
+class VersionOut(BaseModel):
+    version_no: int
+    created_at: datetime
+    is_current: bool
+    content_hash: str
+
+
+class DocumentDetailOut(DocumentOut):
+    meta: dict[str, object]
+    locations: list[LocationOut]
+    versions: list[VersionOut]
+
+
+class EntityRefOut(BaseModel):
+    name: str
+    kind: str
+
+
+class ChunkOut(BaseModel):
+    id: uuid.UUID
+    position: int
+    kind: ChunkKind
+    text: str
+    section_path: list[str]
+    page: int | None
+    t0: float | None
+    t1: float | None
+    lang: str | None
+    summary: str | None
+    entities: list[EntityRefOut]
+    is_duplicate: bool
+
+
+class ChunkListOut(BaseModel):
+    items: list[ChunkOut]
+    total: int

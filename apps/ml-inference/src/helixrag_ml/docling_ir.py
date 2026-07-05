@@ -121,9 +121,10 @@ def docling_to_ir(doc: Any, *, mime_type: str | None = None) -> DocumentIR:
 
     pages = getattr(doc, "pages", None) or {}
     page_count = len(pages) or None
-    doc_name = getattr(doc, "name", None)
+    # PAS de repli sur doc.name : docling y met le nom du fichier TEMPORAIRE côté
+    # serveur ; le pipeline core retombe sur le nom de fichier ORIGINAL si None.
     metadata = IRMetadata(
-        title=title or (str(doc_name) if doc_name else None),
+        title=title,
         mime_type=mime_type,
         page_count=page_count,
     )

@@ -22,6 +22,11 @@ dependencies = [
     "google-auth-oauthlib>=1.2",
 ]
 
+# Registre des connecteurs (constitution V) : un package tiers ajoute son
+# connecteur en déclarant ce même groupe — sans modifier le cœur.
+[project.entry-points."helixrag.connectors"]
+upload = "helixrag_core.connectors.upload:UploadConnector"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
