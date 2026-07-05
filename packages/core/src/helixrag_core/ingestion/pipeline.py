@@ -143,6 +143,7 @@ async def _run(
         filename = job.filename
         blob_key = job.blob_key
         source_id = job.source_id
+        collection_id = job.collection_id
         # Re-version explicite : le sync a repéré un `path` déjà suivi dont le
         # contenu a changé et a posé document_id sur le job (FR-009 / T029).
         reversion_document_id = job.document_id
@@ -177,6 +178,7 @@ async def _run(
                 await _add_version(
                     session, ml, document=target, ir=ir, drafts=drafts,
                     content_hash=content_hash, blob_key=blob_key, title=title,
+                    collection_id=collection_id, settings=settings,
                 )
                 target.status = DocumentStatus.ACTIVE  # ré-activé s'il était removed
                 await _upsert_location(session, target.id, source_id, filename, now)
@@ -223,7 +225,14 @@ async def _run(
 
         # Un échec d'embedding ici lève MLClientError → rollback global (0 chunk/version).
         await indexer.index_version(
-            session, ml, document_id=document.id, version=version, drafts=drafts
+            session, ml, document_id=document.id, version=version, drafts=drafts,
+            collection_id=collection_id, settings=settings,
+        )
+
+        # Enrichissement LLM optionnel (FR-007/T033) : jamais bloquant.
+        await _maybe_enrich(
+            session, version=version, drafts=drafts,
+            collection_id=collection_id, settings=settings,
         )
 
         await _upsert_location(session, document.id, source_id, filename, now)
@@ -276,6 +285,8 @@ async def _add_version(
     content_hash: str,
     blob_key: str,
     title: str,
+    collection_id: uuid.UUID,
+    settings: Settings,
 ) -> DocumentVersion:
     """Nouvelle version d'un document existant (FR-009) : version_no+1, is_current bascule.
 
@@ -296,13 +307,68 @@ async def _add_version(
     session.add(version)
     await session.flush()
     await indexer.index_version(
-        session, ml, document_id=document.id, version=version, drafts=drafts
+        session, ml, document_id=document.id, version=version, drafts=drafts,
+        collection_id=collection_id, settings=settings,
+    )
+    await _maybe_enrich(
+        session, version=version, drafts=drafts,
+        collection_id=collection_id, settings=settings,
     )
     # La version courante définit l'identité de contenu servie.
     document.content_hash = content_hash
     document.title = title
     document.meta = _document_meta(ir)
     return version
+
+
+async def _maybe_enrich(
+    session: AsyncSession,
+    *,
+    version: DocumentVersion,
+    drafts: Any,
+    collection_id: uuid.UUID,
+    settings: Settings,
+) -> None:
+    """Enrichissement LLM optionnel (FR-007/T033) — JAMAIS bloquant.
+
+    Activé seulement si `settings.enrichment_llm` est configuré ET le provider est
+    joignable. Toute indisponibilité (LLMUnavailableError) est absorbée : un
+    marqueur est posé dans `extracted_meta` et l'ingestion continue sans
+    enrichissement.
+    """
+    from helixrag_core.ingestion.enricher import enrich_chunks
+    from helixrag_core.llm.provider import (
+        LLMUnavailableError,
+        build_enrichment_provider,
+    )
+    from helixrag_core.models.document import Chunk
+
+    provider = build_enrichment_provider(settings)
+    if provider is None:
+        return  # aucun LLM configuré → ingestion inchangée (FR-007)
+
+    chunk_ids = [
+        c.id
+        for c in await session.scalars(
+            select(Chunk)
+            .where(Chunk.version_id == version.id)
+            .order_by(Chunk.position)
+        )
+    ]
+    try:
+        await enrich_chunks(
+            session,
+            provider,
+            drafts=drafts,
+            chunk_ids=chunk_ids,
+            collection_id=collection_id,
+        )
+    except LLMUnavailableError as exc:
+        # Non bloquant : marqueur dans extracted_meta + log, ingestion poursuivie.
+        meta = dict(version.extracted_meta or {})
+        meta["enrichment_skipped"] = "llm_unavailable"
+        version.extracted_meta = meta
+        logger.warning("enrich_unavailable", reason=str(exc))
 
 
 async def _finish_job(

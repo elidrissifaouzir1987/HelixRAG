@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     blob_dir: str = "./data/blobs"
     max_upload_mb: int = Field(default=500, ge=1)
     ingest_concurrency: int = Field(default=2, ge=1)
+    # Seuil de similarité cosinus pour marquer un near-dup (FR-008/T032).
+    dedup_threshold: float = Field(default=0.97, ge=0.0, le=1.0)
+    # Enrichissement LLM optionnel (FR-007/T033) : "provider:modèle" (ex.
+    # "ollama:qwen3:8b", "ollama:llama3.2") ; None = enrichissement désactivé.
+    enrichment_llm: str | None = None
+    ollama_url: str = "http://127.0.0.1:11434"
     # Chiffrement des credentials de sources (Drive…) ; requis seulement pour les
     # connecteurs à secrets — validé à l'usage, pas au démarrage.
     fernet_key: SecretStr | None = None

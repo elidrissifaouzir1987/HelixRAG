@@ -36,7 +36,9 @@ def settings(tmp_path: Path) -> Settings:
     return Settings(
         _env_file=None,
         env="test",
-        database_url="sqlite+aiosqlite://",
+        # Base FICHIER temporaire : la mémoire partagée (StaticPool) souffre d'une
+        # course flush/commit inter-connexions sous pytest-asyncio (diagnostic US4).
+        database_url=f"sqlite+aiosqlite:///{(tmp_path / 'test.sqlite3').as_posix()}",
         jwt_secret="test-secret-key-of-sufficient-length-42",
         admin_email=ADMIN_EMAIL,
         admin_password=ADMIN_PASSWORD,
