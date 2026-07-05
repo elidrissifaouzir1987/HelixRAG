@@ -5,17 +5,17 @@
 
 ## Phase 1 : Foundational
 
-- [ ] T001 Migration 0005 (citations.chunk_id nullable + origin/url/web_title/site ; conversations.web_enabled ; table app_settings clé/valeur) vérifiée `--sql` + modèles + Settings (web_confidence_threshold=0.15, web_max_results=5, web_fetch_timeout_s=10, web_max_page_chars=20000, crawler_max_pages=100)
-- [ ] T002 websearch/provider.py (interface + WebResult + build_from_settings/app_settings) + searxng.py + brave.py + fetch.py (httpx + trafilatura, borné, erreurs propres) + tests mockés (respx/monkeypatch)
-- [ ] T003 [P] Réglages : service app_settings + routers/settings_web.py (GET/PUT write-only Fernet pour brave, POST test) + tests RBAC
+- [x] T001 Migration 0005 (citations.chunk_id nullable + origin/url/web_title/site ; conversations.web_enabled ; table app_settings clé/valeur) vérifiée `--sql` + modèles + Settings (web_confidence_threshold=0.15, web_max_results=5, web_fetch_timeout_s=10, web_max_page_chars=20000, crawler_max_pages=100)
+- [x] T002 websearch/provider.py (interface + WebResult + build_from_settings/app_settings) + searxng.py + brave.py + fetch.py (httpx + trafilatura, borné, erreurs propres) + tests mockés (respx/monkeypatch)
+- [x] T003 [P] Réglages : service app_settings + routers/settings_web.py (GET/PUT write-only Fernet pour brave, POST test) + tests RBAC
 
 ## Phase 2 : US1 — Fusion web dans le chat
 
-- [ ] T004 chat/web_fusion.py : bascule R1 (top rerank < seuil ∧ web_enabled ∧ provider) OU force_web ; recherche → fetch top-N parallèle → pseudo-passages web étiquetés (blocs de données, constitution III) numérotés à la suite des internes ; événement SSE web_search ; requêtes tracées (answer_traces) + tests FakeWebProvider (bascule, pas-de-bascule SC-002, provider en panne → unavailable + interne seul)
-- [ ] T005 Citations web (R2) : persistance origin/url/titre/site (chunk_id null), parsing [n] inchangé, MessageOut/CitationOut étendus + tests (zéro citation cassée y compris web)
-- [ ] T006 Routes : PATCH conversations.web_enabled, POST messages force_web (409 si web indisponible), deep search outil web opt-in + tests
-- [ ] T007 [P] UI : interrupteur « Web » dans l'en-tête de conversation (badge quand actif), indicateur « recherche web… » (événement web_search), section « Web » du panneau sources (badge origine, favicon/site, lien nouvel onglet), bouton « Étendre au web » sous une réponse sans source, réglages admin (fournisseur/seuil/test) + tests vitest
-- [ ] T008 [US1] Vérification live : SC-001/SC-002/SC-003 (avec instance SearXNG configurée ou clé Brave si disponible — sinon mocks + note au rapport)
+- [x] T004 chat/web_fusion.py : bascule R1 (top rerank < seuil ∧ web_enabled ∧ provider) OU force_web ; recherche → fetch top-N parallèle → pseudo-passages web étiquetés (blocs de données, constitution III) numérotés à la suite des internes ; événement SSE web_search ; requêtes tracées (answer_traces) + tests FakeWebProvider (bascule, pas-de-bascule SC-002, provider en panne → unavailable + interne seul)
+- [x] T005 Citations web (R2) : persistance origin/url/titre/site (chunk_id null), parsing [n] inchangé, MessageOut/CitationOut étendus + tests (zéro citation cassée y compris web)
+- [x] T006 Routes : PATCH conversations.web_enabled, POST messages force_web (409 si web indisponible), deep search outil web opt-in + tests
+- [x] T007 [P] UI : interrupteur « Web » dans l'en-tête de conversation (badge quand actif), indicateur « recherche web… » (événement web_search), section « Web » du panneau sources (badge origine, favicon/site, lien nouvel onglet), bouton « Étendre au web » sous une réponse sans source, réglages admin (fournisseur/seuil/test) + tests vitest
+- [x] T008 [US1] Vérification live : SC-001/SC-002/SC-003 (avec instance SearXNG configurée ou clé Brave si disponible — sinon mocks + note au rapport)
 
 ## Phase 3 : US2 — Crawler & RSS
 
@@ -31,9 +31,9 @@
 
 ## Phase 5 : Polish
 
-- [ ] T015 compose : service searxng (optionnel) réactivé/documenté ; .env.example ; a11y (interrupteur web, liens externes annoncés)
-- [ ] T016 /speckit-analyze + corrections + rapport-final.md + éval non régressée (SC-007)
-- [ ] T017 Merge FF 005-web-agentique → main
+- [x] T015 compose : service searxng (optionnel) réactivé/documenté ; .env.example ; a11y (interrupteur web, liens externes annoncés)
+- [x] T016 /speckit-analyze + corrections + rapport-final.md + éval non régressée (SC-007)
+- [x] T017 Merge FF 005-web-agentique → main
 
 ## Dependencies & Parallel
 

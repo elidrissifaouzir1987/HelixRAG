@@ -19,7 +19,8 @@ msal (SharePoint client credentials). Le crawler et Confluence utilisent httpx
 **Storage — migration 0005** : `citations.chunk_id` devient NULLABLE ;
 `citations.origin` enum internal|web (défaut internal) ; `citations.url` str(1024)?,
 `citations.web_title` str(300)?, `citations.site` str(200)? ; `conversations.web_enabled`
-bool défaut false. `answer_traces` : les requêtes web s'ajoutent au JSON existant
+bool défaut false ; table `app_settings` (clé/valeur JSON) — les réglages web éditables
+admin y vivent (autoritaires), les Settings env ne sont que les défauts techniques. `answer_traces` : les requêtes web s'ajoutent au JSON existant
 (pas de colonne).
 
 **Settings** : web_search_provider (none|searxng|brave, défaut none), searxng_url?,

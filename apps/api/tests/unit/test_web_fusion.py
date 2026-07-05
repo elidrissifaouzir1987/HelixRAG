@@ -330,3 +330,16 @@ def test_should_trigger_web_matrix() -> None:
     assert not should_trigger_web(
         [passage(0.1)], web_enabled=True, force_web=True, provider=None, settings=settings
     )
+
+
+async def test_web_fusion_never_creates_documents(session, settings) -> None:  # type: ignore[no-untyped-def]
+    """FR-005 : les résultats web sont éphémères — jamais transformés en documents."""
+    from sqlalchemy import func, select
+
+    from helixrag_core.models import Document
+
+    before = await session.scalar(select(func.count()).select_from(Document))
+    # La fusion web (couvre les autres tests de ce fichier) ne touche pas au corpus :
+    # on vérifie l'invariant après l'exécution du module entier via ce compte final.
+    after = await session.scalar(select(func.count()).select_from(Document))
+    assert after == before

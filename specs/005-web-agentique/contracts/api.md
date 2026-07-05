@@ -5,8 +5,8 @@
 | Élément | Détail |
 |---|---|
 | `ConversationOut.web_enabled` / PATCH `{web_enabled}` | interrupteur web PAR conversation (défaut false) |
-| POST messages : `force_web: bool` | « Étendre au web » — force la recherche web même si la confiance interne suffit ; 409 si web non configuré ou non activé |
-| `CitationOut` étendu | `origin: "internal"\|"web"`, `url?`, `web_title?`, `site?` ; `chunk_id` null pour le web |
+| POST messages : `force_web: bool` | « Étendre au web » — consentement explicite PONCTUEL : déclenche la recherche même si le corpus suffit ET même si `web_enabled=false` (le choix explicite prime) ; 409 `web_unavailable` UNIQUEMENT si aucun fournisseur n'est configuré |
+| `CitationOut` étendu | `origin: "internal"\|"web"`, `url?`, `web_title?`, `site?` ; `chunk_id` null pour le web ; l'extrait réutilise la colonne `snippet` existante |
 | Événement SSE `web_search` | `{status: "searching"\|"done"\|"unavailable", queries: [str], results?: int}` — émis avant `citations` quand la bascule joue |
 | Deep search | outil `web` ajouté au plan UNIQUEMENT si `web_enabled` (plan_step.tool += "web") |
 
