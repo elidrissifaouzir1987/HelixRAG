@@ -43,10 +43,12 @@ arbitrages D1–D5). Ce document consigne les choix résiduels propres au socle.
 
 ## R5 — Rate limiting
 
-- **Decision**: slowapi (in-memory) sur `/auth/login` et `/auth/refresh` uniquement,
-  clé = IP + email normalisé, 5/min puis backoff.
-- **Rationale**: FR-013 ; in-memory suffit en mono-instance labo ; le storage Redis de
-  slowapi est un changement de config quand on scalera.
+- **Decision**: limiteur fenêtre glissante maison (`helixrag_core.ratelimit`, in-memory)
+  sur `/auth/login` (clés IP **et** email normalisé) et `/auth/refresh` (IP), 5/min.
+- **Rationale**: FR-013 exige une clé par compte ET par origine ; slowapi ne sait clé
+  que sur la requête (pas le corps) sans contorsions. 20 lignes testables, zéro
+  dépendance ; l'interface se rebranche sur Redis quand on scalera.
+- **Alternatives considered**: slowapi (rejeté : clé par email inaccessible proprement).
 
 ## R6 — Tailwind 4 + Radix sans shadcn CLI
 

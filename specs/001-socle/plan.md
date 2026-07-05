@@ -19,7 +19,7 @@ squelette FastAPI documenté (OpenAPI, health), shell React avec design system c
 **Language/Version**: Python 3.13 (uv workspace) ; TypeScript 5 / Node 24 (npm)
 
 **Primary Dependencies**: FastAPI, SQLAlchemy 2 async, alembic, pydantic-settings,
-argon2-cffi, PyJWT, slowapi, structlog ; React 18, Vite 6, Tailwind 4, Radix primitives,
+argon2-cffi, PyJWT, structlog (rate-limit maison, cf. research R5) ; React 18, Vite 6, Tailwind 4, Radix primitives,
 TanStack Query 5, Zustand 5, react-router 7
 
 **Storage**: PostgreSQL 17 + pgvector (runtime, compose) ; SQLite (aiosqlite) pour les

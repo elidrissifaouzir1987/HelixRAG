@@ -42,7 +42,7 @@ packages = ["helixrag_core", "helixrag_api", "helixrag_workers"]
 exclude = ["apps/web", "alembic"]
 
 [[tool.mypy.overrides]]
-module = ["argon2.*", "slowapi.*"]
+module = ["argon2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
