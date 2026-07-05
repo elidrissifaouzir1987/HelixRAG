@@ -49,7 +49,12 @@ def create_db_engine(url: str) -> AsyncEngine:
         return create_async_engine(
             url, poolclass=StaticPool, connect_args={"check_same_thread": False}
         )
-    return create_async_engine(url)
+    # pool_pre_ping : une déconnexion client en plein stream SSE peut casser la
+    # connexion du pool ; sans ping, la requête suivante la réutilise et échoue.
+    # timeout (SQLite fichier) : busy timeout — sans lui, des ingestions
+    # concurrentes lèvent « database is locked » au premier verrou disputé.
+    connect_args = {"timeout": 30} if url.startswith("sqlite") else {}
+    return create_async_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 
 def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
