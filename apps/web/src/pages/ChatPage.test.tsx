@@ -12,6 +12,8 @@ import type { ChatStreamHandlers } from '../lib/types';
 import {
   citationCited,
   citationUncited,
+  collectionA,
+  collectionB,
   conversationA,
   messageAssistant,
   messageUser,
@@ -23,14 +25,18 @@ vi.mock('../lib/api', () => ({
   api: {
     listModels: vi.fn(),
     listConversations: vi.fn(),
+    listCollections: vi.fn(),
     listMessages: vi.fn(),
     createConversation: vi.fn(),
     updateConversation: vi.fn(),
     deleteConversation: vi.fn(),
+    chooseDuel: vi.fn(),
   },
   setAccessToken: vi.fn(),
   configureApi: vi.fn(),
   refreshSession: vi.fn(),
+  fetchBlob: vi.fn(),
+  blobUrl: vi.fn(),
 }));
 
 vi.mock('../lib/sse', () => ({
@@ -83,8 +89,16 @@ describe('ChatPage', () => {
     vi.clearAllMocks();
     vi.mocked(api.listModels).mockResolvedValue(models);
     vi.mocked(api.listConversations).mockResolvedValue([]);
+    vi.mocked(api.listCollections).mockResolvedValue([collectionA, collectionB]);
     vi.mocked(api.listMessages).mockResolvedValue([]);
     vi.mocked(api.createConversation).mockResolvedValue(conversationA);
+    vi.mocked(api.updateConversation).mockImplementation(async (id, input) => ({
+      ...conversationA,
+      id,
+      ...input,
+    }));
+    vi.mocked(api.deleteConversation).mockResolvedValue(undefined);
+    vi.mocked(api.chooseDuel).mockResolvedValue(undefined);
   });
 
   it('présélectionne le premier modèle local disponible', async () => {
@@ -262,5 +276,167 @@ describe('ChatPage', () => {
 
     expect(await screen.findByText(t.errors.provider_error)).toBeInTheDocument();
     void handlers;
+  });
+
+  /* --------------------------------------------------------------- */
+  /* US2 — Changement de modèle en cours de conversation              */
+  /* --------------------------------------------------------------- */
+
+  it('change le modèle d’une conversation existante (PATCH + reflet immédiat)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    await user.click(screen.getByRole('button', { name: t.modelSelectorLabel }));
+    await user.click(await screen.findByText('Claude'));
+
+    await waitFor(() =>
+      expect(api.updateConversation).toHaveBeenCalledWith('conv-1', {
+        model_id: 'anthropic/claude',
+      }),
+    );
+    // Le nouveau modèle se reflète dans le déclencheur du sélecteur.
+    expect(await screen.findByText(t.modelChanged)).toBeInTheDocument();
+  });
+
+  it('affiche le modèle et le coût sur chaque message assistant', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    vi.mocked(api.listMessages).mockResolvedValue([messageUser, messageAssistant]);
+    renderPage('/chat/conv-1');
+
+    expect(await screen.findByText(t.modelOnMessage('Llama 3.1 (local)'))).toBeInTheDocument();
+    // 1200 + 80 = 1280 jetons, coût nul → « < 0,01 $ ».
+    expect(screen.getByText(/1280 jetons/)).toBeInTheDocument();
+  });
+
+  /* --------------------------------------------------------------- */
+  /* US3 — Gestion des conversations (renommage, suppression, scope)   */
+  /* --------------------------------------------------------------- */
+
+  it('renomme une conversation via le menu ⋯ (PATCH title)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+
+    await user.click(await screen.findByRole('button', { name: t.conversationMenu('Résultats financiers') }));
+    await user.click(await screen.findByText(t.rename));
+
+    const input = await screen.findByLabelText(t.renameLabel);
+    await user.clear(input);
+    await user.type(input, 'Nouveau titre{Enter}');
+
+    await waitFor(() =>
+      expect(api.updateConversation).toHaveBeenCalledWith('conv-1', { title: 'Nouveau titre' }),
+    );
+  });
+
+  it('supprime une conversation après confirmation (DELETE)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+
+    await user.click(await screen.findByRole('button', { name: t.conversationMenu('Résultats financiers') }));
+    await user.click(await screen.findByText(t.deleteConversation));
+
+    // Dialog de confirmation puis suppression réelle.
+    const confirm = await screen.findByRole('button', { name: strings.common.delete });
+    await user.click(confirm);
+
+    await waitFor(() => expect(api.deleteConversation).toHaveBeenCalledWith('conv-1'));
+  });
+
+  it('modifie le périmètre de la conversation (PATCH scope_collection_ids)', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    // Le scope vide affiche « toutes mes collections ».
+    await user.click(screen.getByRole('button', { name: t.scopeLabel }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByText(collectionA.name));
+    await user.click(within(dialog).getByRole('button', { name: t.scopeSave }));
+
+    await waitFor(() =>
+      expect(api.updateConversation).toHaveBeenCalledWith('conv-1', {
+        scope_collection_ids: ['c-1'],
+      }),
+    );
+  });
+
+  it('signale discrètement un scope obsolète (collection supprimée)', async () => {
+    // Le scope pointe une collection inconnue des collections de l'utilisateur.
+    vi.mocked(api.listConversations).mockResolvedValue([
+      { ...conversationA, scope_collection_ids: ['c-supprimee'] },
+    ]);
+    renderPage('/chat/conv-1');
+
+    // Le résumé du périmètre indique « 1 collection » et un pastille d'alerte est présente.
+    expect(await screen.findByRole('button', { name: t.scopeLabel })).toBeInTheDocument();
+    expect(screen.getByText(t.scopeButtonSome(1))).toBeInTheDocument();
+  });
+
+  /* --------------------------------------------------------------- */
+  /* US4 — Mode duel (deux colonnes, routage par message_id, choose)   */
+  /* --------------------------------------------------------------- */
+
+  it('lance un duel : deux colonnes streamées, routées par message_id', async () => {
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    const stream = installOpenStream();
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+    await screen.findByText('Llama 3.1 (local)');
+
+    // Arme le duel avec le second modèle (Claude).
+    await user.click(screen.getByRole('button', { name: t.duelLabel }));
+    await user.click(await screen.findByText('Claude'));
+
+    await user.type(screen.getByLabelText(t.inputLabel), 'Compare');
+    await user.click(screen.getByRole('button', { name: t.send }));
+    await waitFor(() => expect(streamChat).toHaveBeenCalled());
+
+    // Vérifie que le corps SSE transporte duel_model_id.
+    const lastCall = (streamChat as unknown as Mock).mock.calls.at(-1);
+    expect((lastCall?.[1] as { body?: { duel_model_id?: string } }).body?.duel_model_id).toBe(
+      'anthropic/claude',
+    );
+
+    // message_start annonce les deux branches, puis deltas entrelacés par message_id.
+    act(() => {
+      stream.handlers.onMessageStart?.({
+        message_id: 'grp-1',
+        model_id: 'ollama/llama3.1',
+        duel_model_ids: ['ollama/llama3.1', 'anthropic/claude'],
+      });
+      stream.handlers.onDelta?.({ text: 'Réponse locale.', message_id: 'msg-A' });
+      stream.handlers.onDelta?.({ text: 'Réponse Claude.', message_id: 'msg-B' });
+    });
+
+    expect(await screen.findByText('Réponse locale.')).toBeInTheDocument();
+    expect(await screen.findByText('Réponse Claude.')).toBeInTheDocument();
+  });
+
+  it('choisit une branche de duel après le flux (POST duel/choose)', async () => {
+    // Duel persisté : deux messages assistants partageant un duel_group.
+    const branchA = { ...messageAssistant, id: 'm-a', duel_group: 'grp-1', suggestions: undefined };
+    const branchB = {
+      ...messageAssistant,
+      id: 'm-b',
+      duel_group: 'grp-1',
+      model_id: 'anthropic/claude',
+      content: 'Réponse alternative [1].',
+      suggestions: undefined,
+    };
+    vi.mocked(api.listConversations).mockResolvedValue([conversationA]);
+    vi.mocked(api.listMessages).mockResolvedValue([messageUser, branchA, branchB]);
+    const user = userEvent.setup();
+    renderPage('/chat/conv-1');
+
+    const chooseButtons = await screen.findAllByRole('button', { name: t.duelContinue });
+    expect(chooseButtons).toHaveLength(2);
+    await user.click(chooseButtons[1]);
+
+    await waitFor(() => expect(api.chooseDuel).toHaveBeenCalledWith('conv-1', 'm-b'));
   });
 });

@@ -295,6 +295,59 @@ export interface SearchResultOut {
 }
 
 /* ------------------------------------------------------------------ */
+/* 003 US2 — Fournisseurs (admin)                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Fournisseurs supportés (FR-006). `openai_compat` = endpoint OpenAI-compatible
+ * générique (champ base_url requis), couvre aussi un Ollama exposé en /v1.
+ */
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'openai_compat';
+
+/**
+ * État de vérification d'une clé fournisseur. `unset` = aucune clé enregistrée ;
+ * `unverified` = clé enregistrée mais jamais testée ; `valid`/`invalid` = dernier
+ * résultat de « Tester la connexion ». La clé n'est JAMAIS renvoyée (write-only).
+ */
+export type ProviderStatus = 'unset' | 'unverified' | 'valid' | 'invalid';
+
+/** État d'un fournisseur (GET /providers, admin). */
+export interface ProviderOut {
+  provider: ProviderId;
+  status: ProviderStatus;
+  verified_at: string | null;
+  base_url?: string | null;
+}
+
+/** Corps de PUT /providers/{provider} (write-only). */
+export interface ProviderUpsertInput {
+  api_key: string;
+  base_url?: string;
+}
+
+/** Réponse de POST /providers/{provider}/verify. */
+export interface ProviderVerifyOut {
+  status: ProviderStatus;
+}
+
+/* ------------------------------------------------------------------ */
+/* 003 US4 — Viewer ancré                                              */
+/* ------------------------------------------------------------------ */
+
+/** Un segment de transcript audio/vidéo (GET .../transcript). */
+export interface TranscriptSegment {
+  t0: number;
+  t1: number;
+  text: string;
+  chunk_id: string;
+}
+
+/** Réponse de GET /documents/{id}/versions/{no}/transcript. */
+export interface TranscriptOut {
+  segments: TranscriptSegment[];
+}
+
+/* ------------------------------------------------------------------ */
 /* Événements SSE du flux chat (contracts/sse.md)                      */
 /* ------------------------------------------------------------------ */
 

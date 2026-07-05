@@ -281,3 +281,46 @@ export function PanelRightIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function SettingsIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <circle cx="8" cy="8" r="2" />
+      <path d="M8 1.5v1.7M8 12.8v1.7M2.6 4.9l1.5.85M11.9 10.25l1.5.85M2.6 11.1l1.5-.85M11.9 5.75l1.5-.85" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="m3.5 8.5 3 3 6-7" />
+    </svg>
+  );
+}
+
+export function PencilIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M11 2.5 13.5 5 5.5 13H3v-2.5Z" />
+      <path d="M9.5 4 12 6.5" />
+    </svg>
+  );
+}
+
+export function SwordsIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M13.5 2.5 8 8m0 0-1.5-1.5M8 8l1.5 1.5M2.5 2.5 8 8" />
+      <path d="M2 11.5 4.5 14M11.5 11.5 14 14M4.5 11.5 2 14M11.5 11.5 9 14" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...svgProps(size, props)}>
+      <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1l.5-8" />
+    </svg>
+  );
+}

@@ -7,6 +7,7 @@ configurées et le service Ollama (jamais stockée). Prix Ollama = 0 (local).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -63,6 +64,30 @@ def estimate_cost_usd(model_id: str, input_tokens: int, output_tokens: int) -> f
     return (input_tokens / 1_000_000) * price_in + (output_tokens / 1_000_000) * price_out
 
 
+# Taille de paramètres détectable dans un nom Ollama : « 7b », « 70b », « 1.5b »,
+# « 480b », « 3.8b »… (insensible à la casse, en milliards de paramètres).
+_PARAM_SIZE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*b\b", re.IGNORECASE)
+
+
+def _param_billions(name: str) -> float | None:
+    """Nombre de milliards de paramètres déduit du nom, ou None si indétectable."""
+    matches = _PARAM_SIZE_RE.findall(name)
+    if not matches:
+        return None
+    # Le plus grand nombre « xB » du nom (ex. « llama3.1:8b-instruct-q4 » → 8).
+    return max(float(m) for m in matches)
+
+
+def _ollama_sort_key(m: ModelInfo) -> tuple[int, float, str]:
+    """Tri Ollama : par taille de paramètres croissante si détectable, sinon
+    alphabétique (les tailles connues d'abord). Le frontend présélectionne le
+    premier local — on veut le plus petit/rapide (ex. qwen2.5:7b avant llama3.3:70b)."""
+    size = _param_billions(m.id)
+    if size is None:
+        return (1, 0.0, m.id.lower())
+    return (0, size, m.id.lower())
+
+
 async def discover_ollama_models(ollama_url: str) -> list[ModelInfo]:
     """Modèles Ollama installés (`/api/tags`). Échec silencieux → liste vide (R3)."""
     try:
@@ -109,5 +134,7 @@ async def build_catalog(
         )
         for m in STATIC_CATALOG
     ]
-    catalog.extend(await discover_ollama_models(ollama_url))
+    # Ollama triés du plus petit au plus grand (param count), sinon alphabétique.
+    ollama = sorted(await discover_ollama_models(ollama_url), key=_ollama_sort_key)
+    catalog.extend(ollama)
     return catalog

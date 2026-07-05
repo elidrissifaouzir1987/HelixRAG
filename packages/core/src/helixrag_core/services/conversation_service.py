@@ -23,12 +23,14 @@ from helixrag_core.models.chat import (
     ConversationStatus,
     Message,
 )
+from helixrag_core.models.collection import Collection
 
 
 @dataclass(frozen=True)
 class ConversationView:
     conversation: Conversation
     message_count: int
+    scope_stale: bool = False
 
 
 async def create_conversation(
@@ -63,6 +65,27 @@ async def get_owned_conversation(
     return conversation
 
 
+async def scope_is_stale(
+    session: AsyncSession, conversation: Conversation
+) -> bool:
+    """Vrai si le scope référence au moins une collection supprimée (T020).
+
+    Les ids morts sont naturellement ignorés par `retrieve()` (intersection avec les
+    collections visibles / existence des chunks), mais on le SIGNALE à l'UI pour que
+    l'utilisateur sache que son périmètre a rétréci."""
+    ids = conversation.scope_collection_ids
+    if not ids:
+        return False
+    existing = set(
+        await session.scalars(
+            select(Collection.id).where(
+                Collection.id.in_([uuid.UUID(x) for x in ids])
+            )
+        )
+    )
+    return any(uuid.UUID(x) not in existing for x in ids)
+
+
 async def list_conversations(
     session: AsyncSession, user: User
 ) -> list[ConversationView]:
@@ -77,7 +100,28 @@ async def list_conversations(
         .where(Conversation.owner_id == user.id)
         .order_by(Conversation.updated_at.desc(), Conversation.id)
     )
-    return [ConversationView(conversation=c, message_count=int(n)) for c, n in rows.all()]
+    conversations = rows.all()
+
+    # Détection du scope obsolète en UN seul aller-retour : quels ids référencés
+    # existent encore parmi toutes les collections citées par ces conversations.
+    referenced: set[uuid.UUID] = set()
+    for c, _ in conversations:
+        referenced.update(uuid.UUID(x) for x in c.scope_collection_ids)
+    alive: set[uuid.UUID] = set()
+    if referenced:
+        alive = set(
+            await session.scalars(
+                select(Collection.id).where(Collection.id.in_(referenced))
+            )
+        )
+
+    def _stale(c: Conversation) -> bool:
+        return any(uuid.UUID(x) not in alive for x in c.scope_collection_ids)
+
+    return [
+        ConversationView(conversation=c, message_count=int(n), scope_stale=_stale(c))
+        for c, n in conversations
+    ]
 
 
 async def patch_conversation(
@@ -122,15 +166,20 @@ async def delete_conversation(session: AsyncSession, conversation: Conversation)
 
 
 async def list_messages(
-    session: AsyncSession, conversation_id: uuid.UUID
+    session: AsyncSession,
+    conversation_id: uuid.UUID,
+    *,
+    include_superseded: bool = False,
 ) -> list[tuple[Message, list[Citation]]]:
-    messages = list(
-        await session.scalars(
-            select(Message)
-            .where(Message.conversation_id == conversation_id)
-            .order_by(Message.position)
-        )
-    )
+    """Messages de la conversation avec citations (ordre par rang).
+
+    Par défaut, les messages supersédés (branche perdante d'un duel, ancienne
+    régénération) sont EXCLUS : ils restent en base mais ne s'affichent pas dans le
+    fil. Ils restent accessibles avec `include_superseded=True` (admin/debug)."""
+    query = select(Message).where(Message.conversation_id == conversation_id)
+    if not include_superseded:
+        query = query.where(Message.superseded_by.is_(None))
+    messages = list(await session.scalars(query.order_by(Message.position)))
     if not messages:
         return []
     citations = list(
@@ -161,3 +210,36 @@ async def last_answer_message(
         .limit(1)
     )
     return message
+
+
+async def choose_duel_branch(
+    session: AsyncSession, conversation: Conversation, chosen_message_id: uuid.UUID
+) -> None:
+    """Retient une branche de duel (T024) : l'autre message du groupe est marqué
+    supersédé PAR le choisi, et la conversation bascule sur le modèle du choisi.
+
+    `NotFoundError` si le message n'appartient pas à la conversation ou n'a pas de
+    `duel_group` (jamais 403 — cohérent avec l'isolation propriétaire)."""
+    chosen = await session.scalar(
+        select(Message).where(
+            Message.id == chosen_message_id,
+            Message.conversation_id == conversation.id,
+        )
+    )
+    if chosen is None or chosen.duel_group is None:
+        raise NotFoundError()
+
+    others = list(
+        await session.scalars(
+            select(Message).where(
+                Message.duel_group == chosen.duel_group,
+                Message.id != chosen.id,
+            )
+        )
+    )
+    for other in others:
+        other.superseded_by = chosen.id
+    # La branche retenue n'est plus supersédée (idempotent : re-choisir la rétablit).
+    chosen.superseded_by = None
+    if chosen.model_id is not None:
+        conversation.model_id = chosen.model_id

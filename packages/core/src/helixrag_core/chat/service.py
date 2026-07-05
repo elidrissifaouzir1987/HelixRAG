@@ -18,6 +18,7 @@ Le service ne connaît ni FastAPI ni le verrou de conversation (gérés par la r
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -284,4 +285,231 @@ async def _maybe_title(
         return
     conversation.title = await generate_title(
         deps.aux_provider, conversation.model_id, question
+    )
+
+
+# ── Duel (T024) : deux modèles, un seul retrieval, streams entrelacés ─────────
+
+
+def _persist_citations(
+    session: AsyncSession,
+    message: Message,
+    rank_to_passage: dict[int, RetrievedPassage],
+    cited_ranks: set[int],
+) -> None:
+    for rank, passage in rank_to_passage.items():
+        session.add(
+            Citation(
+                message_id=message.id,
+                chunk_id=passage.chunk_id,
+                rank=rank,
+                score=passage.score,
+                snippet=passage.snippet,
+                version_no=passage.version_no,
+                was_cited=rank in cited_ranks,
+            )
+        )
+
+
+@dataclass
+class _DuelBranch:
+    message: Message
+    model_id: str
+    provider: ChatProvider
+    collected: list[str]
+    input_tokens: int = 0
+    output_tokens: int = 0
+    error: str | None = None
+    done: bool = False
+
+
+async def generate_duel_response(
+    deps: ChatDeps,
+    conversation: Conversation,
+    user: User,
+    question: str,
+    *,
+    branch_a: tuple[Message, str, ChatProvider],
+    branch_b: tuple[Message, str, ChatProvider],
+    duel_group: uuid.UUID,
+    is_first_exchange: bool,
+) -> AsyncIterator[SseEvent]:
+    """Duel : UN retrieval partagé, DEUX modèles streamés EN PARALLÈLE (sse.md).
+
+    Émet `message_start` (avec `duel_model_ids`), un unique `citations` partagé,
+    des `delta` entrelacés porteurs de `message_id`, puis par branche
+    `citations_final` + `usage`, et enfin un SEUL `done`. Pas de suggestions.
+    Une erreur d'un provider marque SON message `error` ; l'autre continue.
+    """
+    session = deps.session
+    scope = [uuid.UUID(c) for c in conversation.scope_collection_ids] or None
+
+    branches = [
+        _DuelBranch(message=m, model_id=mid, provider=p, collected=[])
+        for (m, mid, p) in (branch_a, branch_b)
+    ]
+    yield (
+        "message_start",
+        {
+            # message_id principal = première branche (compat sse.md single-id) ;
+            # duel_model_ids porte les deux ids de message + leur modèle.
+            "message_id": str(branches[0].message.id),
+            "model_id": conversation.model_id,
+            "duel_model_ids": [
+                {"message_id": str(b.message.id), "model_id": b.model_id}
+                for b in branches
+            ],
+        },
+    )
+
+    # ── Retrieval hybride scopé UNIQUE (mêmes passages pour les deux) ──
+    result = await retrieve(
+        session, deps.backend, deps.ml, deps.settings,
+        query=question, user=user, scope_collection_ids=scope,
+    )
+    passages = result.passages
+
+    # Trace admin par branche (chaque message a sa propre trace, même retrieval).
+    for b in branches:
+        session.add(
+            AnswerTrace(
+                message_id=b.message.id,
+                rewritten_queries=result.trace.rewritten_queries,
+                candidates=result.trace.candidates,
+                kept=result.trace.kept,
+                timings_ms=result.trace.timings_ms,
+            )
+        )
+
+    # ── Chemin « aucune source » : réponse FIXE identique aux deux, aucun LLM ──
+    if not passages:
+        yield ("citations", {"passages": []})
+        for b in branches:
+            mid = str(b.message.id)
+            yield ("delta", {"text": NO_SOURCE_ANSWER, "message_id": mid})
+            b.message.content = NO_SOURCE_ANSWER
+            b.message.state = MessageState.COMPLETE
+            b.message.usage = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+            yield ("citations_final", {"cited_ranks": [], "message_id": mid})
+            yield (
+                "usage",
+                {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "message_id": mid},
+            )
+        await _maybe_title(deps, conversation, question, is_first_exchange)
+        yield ("done", {"message_id": str(branches[0].message.id), "state": "complete"})
+        return
+
+    # ── Assemblage du prompt partagé (passages numérotés) ──
+    prompt_passages = [
+        PromptPassage(
+            rank=i + 1,
+            title=p.document_title,
+            section=passage_section_label(p.section_path, p.page, p.t0),
+            text=p.text,
+        )
+        for i, p in enumerate(passages)
+    ]
+    rank_to_passage = {i + 1: p for i, p in enumerate(passages)}
+
+    yield (
+        "citations",
+        {"passages": [_citation_out(p, i + 1, was_cited=False) for i, p in enumerate(passages)]},
+    )
+
+    history = await _history(session, conversation.id)
+    user_message = build_user_message(question, prompt_passages)
+    if history and history[-1].role == "user":
+        history = history[:-1]
+    provider_messages = [*history, ChatMessage(role="user", content=user_message)]
+
+    # ── Streaming parallèle : chaque branche pousse ses fragments dans une queue ──
+    queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+
+    async def _drive(branch: _DuelBranch) -> None:
+        mid = str(branch.message.id)
+        try:
+            async for event in branch.provider.stream_chat(
+                system=SYSTEM_ANSWER, messages=provider_messages, model=branch.model_id
+            ):
+                if isinstance(event, DeltaEvent):
+                    branch.collected.append(event.text)
+                    await queue.put(("delta", {"text": event.text, "message_id": mid}))
+                elif isinstance(event, UsageEvent):
+                    branch.input_tokens = event.usage.input_tokens
+                    branch.output_tokens = event.usage.output_tokens
+                elif isinstance(event, ErrorEvent):
+                    branch.error = event.message
+                    break
+        except Exception as exc:  # coupure provider — l'autre branche continue
+            branch.error = f"{type(exc).__name__}: {exc}"[:300]
+        finally:
+            await queue.put(("__end__", branch))
+
+    tasks = [asyncio.create_task(_drive(b)) for b in branches]
+    remaining = len(branches)
+
+    try:
+        while remaining > 0:
+            kind, payload = await queue.get()
+            if kind == "delta":
+                assert isinstance(payload, dict)
+                yield ("delta", payload)
+            elif kind == "__end__":
+                assert isinstance(payload, _DuelBranch)
+                async for ev in _finalize_branch(
+                    deps, conversation, payload, rank_to_passage
+                ):
+                    yield ev
+                remaining -= 1
+    finally:
+        for t in tasks:
+            if not t.done():
+                t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    # Titre auto (une seule fois, sur le modèle courant de la conversation).
+    await _maybe_title(deps, conversation, question, is_first_exchange)
+    yield ("done", {"message_id": str(branches[0].message.id), "state": "complete"})
+
+
+async def _finalize_branch(
+    deps: ChatDeps,
+    conversation: Conversation,
+    branch: _DuelBranch,
+    rank_to_passage: dict[int, RetrievedPassage],
+) -> AsyncIterator[SseEvent]:
+    """Finalise une branche de duel : citations/usage OU error (message_id porté)."""
+    session = deps.session
+    mid = str(branch.message.id)
+    answer = "".join(branch.collected)
+    branch.message.content = answer
+
+    if branch.error is not None:
+        branch.message.state = MessageState.ERROR
+        yield (
+            "error",
+            {"code": "provider_error", "message": branch.error, "message_id": mid},
+        )
+        return
+
+    cited_ranks = resolve_cited_ranks(answer, set(rank_to_passage))
+    _persist_citations(session, branch.message, rank_to_passage, cited_ranks)
+
+    cost = estimate_cost_usd(branch.model_id, branch.input_tokens, branch.output_tokens)
+    branch.message.usage = {
+        "input_tokens": branch.input_tokens,
+        "output_tokens": branch.output_tokens,
+        "cost_usd": round(cost, 6),
+    }
+    branch.message.state = MessageState.COMPLETE
+
+    yield ("citations_final", {"cited_ranks": sorted(cited_ranks), "message_id": mid})
+    yield (
+        "usage",
+        {
+            "input_tokens": branch.input_tokens,
+            "output_tokens": branch.output_tokens,
+            "cost_usd": round(cost, 6),
+            "message_id": mid,
+        },
     )

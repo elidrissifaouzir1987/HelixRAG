@@ -21,10 +21,15 @@ from helixrag_api.schemas import (
     ConversationCreateIn,
     ConversationOut,
     ConversationPatchIn,
+    DuelChooseIn,
     MessageOut,
     PostMessageIn,
 )
-from helixrag_core.chat.service import ChatDeps, generate_response
+from helixrag_core.chat.service import (
+    ChatDeps,
+    generate_duel_response,
+    generate_response,
+)
 from helixrag_core.config import Settings
 from helixrag_core.db import utcnow
 from helixrag_core.errors import AppError
@@ -61,10 +66,13 @@ def _view_out(view: convo.ConversationView) -> ConversationOut:
         scope_collection_ids=[uuid.UUID(x) for x in c.scope_collection_ids],
         updated_at=c.updated_at,
         message_count=view.message_count,
+        scope_stale=view.scope_stale,
     )
 
 
-def _conversation_out(c: Conversation, message_count: int) -> ConversationOut:
+def _conversation_out(
+    c: Conversation, message_count: int, *, scope_stale: bool = False
+) -> ConversationOut:
     return ConversationOut(
         id=c.id,
         title=c.title,
@@ -72,6 +80,7 @@ def _conversation_out(c: Conversation, message_count: int) -> ConversationOut:
         scope_collection_ids=[uuid.UUID(x) for x in c.scope_collection_ids],
         updated_at=c.updated_at,
         message_count=message_count,
+        scope_stale=scope_stale,
     )
 
 
@@ -126,7 +135,8 @@ async def patch_conversation(
         scope_collection_ids=body.scope_collection_ids,
     )
     messages = await convo.list_messages(session, conversation_id)
-    return _conversation_out(conversation, len(messages))
+    stale = await convo.scope_is_stale(session, conversation)
+    return _conversation_out(conversation, len(messages), scope_stale=stale)
 
 
 @router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -140,9 +150,16 @@ async def delete_conversation(
 
 @router.get("/{conversation_id}/messages")
 async def get_messages(
-    conversation_id: uuid.UUID, session: SessionDep, user: CurrentUserDep
+    conversation_id: uuid.UUID,
+    response: Response,
+    session: SessionDep,
+    user: CurrentUserDep,
 ) -> list[MessageOut]:
-    await convo.get_owned_conversation(session, user, conversation_id)
+    conversation = await convo.get_owned_conversation(session, user, conversation_id)
+    # Le scope obsolète (T020) est signalé via l'en-tête (la réponse reste une liste
+    # de messages) — l'UI lit X-Scope-Stale pour afficher un bandeau.
+    if await convo.scope_is_stale(session, conversation):
+        response.headers["X-Scope-Stale"] = "true"
     rows = await convo.list_messages(session, conversation_id)
     docs = await _citation_documents(session, [c for _, cs in rows for c in cs])
     out: list[MessageOut] = []
@@ -195,6 +212,21 @@ async def _citation_documents(
 # ── SSE : POST message + regenerate ──────────────────────────────────────────
 
 
+async def _resolve_provider(
+    request: Request, settings: Settings, session: object, model_id: str
+) -> object:
+    """Provider déterministe (tests) ou résolu depuis le modèle (Ollama/cloud).
+
+    L'override de test peut être un provider unique OU un dict {model_id: provider}
+    (permet un duel avec deux FakeChatProvider distincts)."""
+    override = getattr(request.app.state, "chat_provider_override", None)
+    if override is not None:
+        if isinstance(override, dict):
+            return override.get(model_id, next(iter(override.values())))
+        return override
+    return await resolve_chat_provider(session, settings, model_id)  # type: ignore[arg-type]
+
+
 async def _stream_events(
     request: Request,
     settings: Settings,
@@ -203,6 +235,7 @@ async def _stream_events(
     question: str,
     *,
     regenerate: bool,
+    duel_model_id: str | None = None,
 ) -> AsyncIterator[ServerSentEvent]:
     """Générateur SSE : session dédiée committée à la fin (persistance robuste)."""
     session_factory = request.app.state.session_factory
@@ -213,14 +246,15 @@ async def _stream_events(
         if user is None or conversation is None:  # pragma: no cover - vérifié en amont
             return
         # Les tests injectent un provider déterministe via app.state (sans réseau).
-        override = getattr(request.app.state, "chat_provider_override", None)
-        provider = (
-            override
-            if override is not None
-            else await resolve_chat_provider(session, settings, conversation.model_id)
+        provider = await _resolve_provider(
+            request, settings, session, conversation.model_id
         )
 
-        existing = await convo.list_messages(session, conversation_id)
+        # Inclut les supersédés : les positions doivent rester uniques et croissantes
+        # même après un choix de duel / une régénération (contrainte unique position).
+        existing = await convo.list_messages(
+            session, conversation_id, include_superseded=True
+        )
         is_first = len(existing) == 0
 
         if regenerate:
@@ -245,6 +279,23 @@ async def _stream_events(
             await session.flush()
             next_pos += 1
 
+        deps = ChatDeps(
+            session=session,
+            backend=select_search_backend(session, settings.database_url),
+            ml=ml,
+            settings=settings,
+            provider=provider,  # type: ignore[arg-type]
+            aux_provider=provider,  # type: ignore[arg-type]
+        )
+
+        if duel_model_id is not None and not regenerate:
+            async for ev in _run_duel(
+                request, settings, deps, conversation, user, question,
+                next_pos=next_pos, duel_model_id=duel_model_id, is_first=is_first,
+            ):
+                yield ev
+            return
+
         assistant = Message(
             conversation_id=conversation_id,
             position=next_pos,
@@ -259,14 +310,6 @@ async def _stream_events(
         if regenerate and last is not None:
             last.superseded_by = assistant.id
 
-        deps = ChatDeps(
-            session=session,
-            backend=select_search_backend(session, settings.database_url),
-            ml=ml,
-            settings=settings,
-            provider=provider,
-            aux_provider=provider,
-        )
         try:
             async for event_name, data in generate_response(
                 deps, conversation, user, question,
@@ -289,6 +332,67 @@ async def _stream_events(
             )
 
 
+async def _run_duel(
+    request: Request,
+    settings: Settings,
+    deps: ChatDeps,
+    conversation: Conversation,
+    user: User,
+    question: str,
+    *,
+    next_pos: int,
+    duel_model_id: str,
+    is_first: bool,
+) -> AsyncIterator[ServerSentEvent]:
+    """Crée deux messages assistants (même duel_group) et streame le duel (T024)."""
+    session = deps.session
+    duel_group = uuid.uuid4()
+
+    # Branche A = modèle courant de la conversation ; B = modèle challenger.
+    msg_a = Message(
+        conversation_id=conversation.id, position=next_pos, role=MessageRole.ASSISTANT,
+        content="", model_id=conversation.model_id, state=MessageState.INTERRUPTED,
+        duel_group=duel_group,
+    )
+    msg_b = Message(
+        conversation_id=conversation.id, position=next_pos + 1, role=MessageRole.ASSISTANT,
+        content="", model_id=duel_model_id, state=MessageState.INTERRUPTED,
+        duel_group=duel_group,
+    )
+    session.add_all([msg_a, msg_b])
+    await session.flush()
+
+    provider_a = deps.provider
+    provider_b = await _resolve_provider(request, settings, session, duel_model_id)
+
+    try:
+        async for event_name, data in generate_duel_response(
+            deps, conversation, user, question,
+            branch_a=(msg_a, conversation.model_id, provider_a),
+            branch_b=(msg_b, duel_model_id, provider_b),  # type: ignore[arg-type]
+            duel_group=duel_group, is_first_exchange=is_first,
+        ):
+            yield ServerSentEvent(event=event_name, data=_json(data))
+        conversation.updated_at = utcnow()
+        await session.commit()
+    except asyncio.CancelledError:
+        # Interruption client : les branches non finalisées restent interrompues
+        # (partiel conservé), celles déjà terminées gardent leur état.
+        for m in (msg_a, msg_b):
+            if m.state not in (MessageState.COMPLETE, MessageState.ERROR):
+                m.state = MessageState.INTERRUPTED
+        await session.commit()
+        raise
+    except Exception as exc:
+        for m in (msg_a, msg_b):
+            m.state = MessageState.ERROR
+        await session.commit()
+        yield ServerSentEvent(
+            event="error",
+            data=_json({"code": "provider_error", "message": str(exc)[:300]}),
+        )
+
+
 def _json(data: dict[str, object]) -> str:
     import json
 
@@ -303,13 +407,15 @@ async def _guarded_stream(
     question: str,
     *,
     regenerate: bool,
+    duel_model_id: str | None = None,
 ) -> AsyncIterator[ServerSentEvent]:
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
     if lock.locked():
         raise GenerationInProgressError()
     async with lock:
         async for event in _stream_events(
-            request, settings, conversation_id, user_id, question, regenerate=regenerate
+            request, settings, conversation_id, user_id, question,
+            regenerate=regenerate, duel_model_id=duel_model_id,
         ):
             yield event
 
@@ -331,7 +437,8 @@ async def post_message(
         raise GenerationInProgressError()
     return EventSourceResponse(
         _guarded_stream(
-            request, settings, conversation.id, user.id, body.content, regenerate=False
+            request, settings, conversation.id, user.id, body.content,
+            regenerate=False, duel_model_id=body.duel_model_id,
         )
     )
 
@@ -353,3 +460,17 @@ async def regenerate(
             request, settings, conversation.id, user.id, "", regenerate=True
         )
     )
+
+
+@router.post("/{conversation_id}/duel/choose", status_code=status.HTTP_204_NO_CONTENT)
+async def choose_duel(
+    conversation_id: uuid.UUID,
+    body: DuelChooseIn,
+    session: SessionDep,
+    user: CurrentUserDep,
+) -> Response:
+    """Retient une branche de duel : l'autre est supersédée, le modèle bascule."""
+    conversation = await convo.get_owned_conversation(session, user, conversation_id)
+    await convo.choose_duel_branch(session, conversation, body.message_id)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

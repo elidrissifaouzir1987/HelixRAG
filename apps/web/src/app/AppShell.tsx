@@ -8,6 +8,7 @@ import {
   GraphIcon,
   LibraryIcon,
   PlugIcon,
+  SettingsIcon,
   UsersIcon,
 } from '../components/icons';
 import { Badge } from '../components/ui/Badge';
@@ -178,6 +179,22 @@ export function AppShell() {
                   >
                     <UsersIcon className="shrink-0" />
                     {strings.nav.users}
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
+                    to="/settings/providers"
+                    className={({ isActive }) =>
+                      cn(
+                        navItemBase,
+                        isActive
+                          ? 'bg-accent-soft text-accent'
+                          : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                      )
+                    }
+                  >
+                    <SettingsIcon className="shrink-0" />
+                    {strings.nav.settings}
                   </NavLink>
                 </li>
               </ul>

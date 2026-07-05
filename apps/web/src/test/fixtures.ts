@@ -9,8 +9,10 @@ import type {
   IngestJobOut,
   MessageOut,
   ModelOut,
+  ProviderOut,
   SourceOut,
   SourceRunOut,
+  TranscriptOut,
   UserOut,
 } from '../lib/types';
 
@@ -342,6 +344,44 @@ export const messageAssistant: MessageOut = {
   duel_group: null,
   citations: [citationCited, citationUncited],
   suggestions: ['Détaille la marge nette', 'Compare avec 2024'],
+};
+
+/** Fournisseurs (US2) : un configuré+valide, un non configuré, un compat avec base_url. */
+export const providers: ProviderOut[] = [
+  { provider: 'anthropic', status: 'valid', verified_at: '2026-07-01T10:00:00Z' },
+  { provider: 'openai', status: 'unset', verified_at: null },
+  { provider: 'google', status: 'unverified', verified_at: null },
+  {
+    provider: 'openai_compat',
+    status: 'invalid',
+    verified_at: '2026-07-02T10:00:00Z',
+    base_url: 'https://endpoint.example/v1',
+  },
+];
+
+/** Transcript audio/vidéo (US4 viewer). */
+export const transcript: TranscriptOut = {
+  segments: [
+    { t0: 0, t1: 30, text: 'Introduction et ordre du jour.', chunk_id: 'ch-0' },
+    { t0: 75, t1: 128, text: 'Point sur la feuille de route produit.', chunk_id: 'ch-2' },
+    { t0: 130, t1: 180, text: 'Questions diverses.', chunk_id: 'ch-3' },
+  ],
+};
+
+/** Citation pointant un passage audio (pour tester le TranscriptViewer). */
+export const citationAudio: CitationOut = {
+  rank: 1,
+  chunk_id: 'ch-2',
+  document_id: 'd-2',
+  document_title: 'Réunion produit — mars',
+  doc_type: 'audio',
+  snippet: 'Point sur la feuille de route produit.',
+  section_path: [],
+  page: null,
+  t0: 75,
+  t1: 128,
+  version_no: 1,
+  was_cited: true,
 };
 
 export const connectors: ConnectorOut[] = [

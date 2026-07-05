@@ -6,6 +6,8 @@ import { Spinner } from '../../components/ui/Spinner';
 import { cn } from '../../lib/cn';
 import { strings } from '../../lib/strings';
 import type { MessageOut, ModelOut } from '../../lib/types';
+import type { DuelBranch } from './DuelColumns';
+import { DuelColumns } from './DuelColumns';
 import { MarkdownMessage } from './MarkdownMessage';
 
 const t = strings.chat;
@@ -51,11 +53,27 @@ interface ChatThreadProps {
   /** Réponse assistant en cours (partiel) — affichée sous les messages persistés. */
   streamingContent: string | null;
   streamingActive: boolean;
+  /** Branches d'un duel en cours (deux colonnes streamées) ; null hors duel. */
+  duelBranches: DuelBranch[] | null;
   activeRank: number | null;
   suggestions: string[];
   onOpenCitation: (rank: number) => void;
   onRegenerate: () => void;
   onSuggestion: (text: string) => void;
+  onChooseDuel: (messageId: string) => void;
+}
+
+/** Regroupe les messages assistants d'un même duel_group persisté (deux branches). */
+function useDuelGroups(messages: MessageOut[]): Map<string, MessageOut[]> {
+  const groups = new Map<string, MessageOut[]>();
+  for (const message of messages) {
+    if (message.role === 'assistant' && message.duel_group) {
+      const list = groups.get(message.duel_group) ?? [];
+      list.push(message);
+      groups.set(message.duel_group, list);
+    }
+  }
+  return groups;
 }
 
 export function ChatThread({
@@ -64,37 +82,77 @@ export function ChatThread({
   streaming,
   streamingContent,
   streamingActive,
+  duelBranches,
   activeRank,
   suggestions,
   onOpenCitation,
   onRegenerate,
   onSuggestion,
+  onChooseDuel,
 }: ChatThreadProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Suivi du flux : on colle au bas à chaque mise à jour du contenu streamé.
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length, streamingContent]);
+  }, [messages.length, streamingContent, duelBranches]);
+
+  const duelGroups = useDuelGroups(messages);
+  const renderedGroups = new Set<string>();
 
   const lastMessage = messages[messages.length - 1];
   const lastIsAssistant = lastMessage?.role === 'assistant';
   const showRegenerate =
     lastIsAssistant &&
+    !lastMessage.duel_group &&
     !streaming &&
     (lastMessage.state === 'interrupted' || lastMessage.state === 'error');
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6">
-        {messages.map((message) =>
-          message.role === 'user' ? (
-            <div key={message.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-md rounded-tr-sm bg-accent-soft px-3.5 py-2.5 text-base text-text-primary">
-                <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        {messages.map((message) => {
+          if (message.role === 'user') {
+            return (
+              <div key={message.id} className="flex justify-end">
+                <div className="max-w-[85%] rounded-md rounded-tr-sm bg-accent-soft px-3.5 py-2.5 text-base text-text-primary">
+                  <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                </div>
               </div>
-            </div>
-          ) : (
+            );
+          }
+
+          // Message assistant d'un duel persisté : rendu une seule fois pour le groupe,
+          // les deux branches côte à côte, chacune « choisissable ».
+          if (message.duel_group) {
+            if (renderedGroups.has(message.duel_group)) return null;
+            renderedGroups.add(message.duel_group);
+            const group = duelGroups.get(message.duel_group) ?? [message];
+            const branches: DuelBranch[] = group.map((m) => ({
+              messageId: m.id,
+              modelId: m.model_id ?? '',
+              content: m.content,
+              citations: m.citations,
+              finalized: true,
+            }));
+            return (
+              <div key={message.duel_group} className="flex flex-col gap-2">
+                <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
+                  {t.assistantLabel}
+                </span>
+                <DuelColumns
+                  branches={branches}
+                  models={models}
+                  streaming={streaming}
+                  activeRank={activeRank}
+                  onOpenCitation={onOpenCitation}
+                  onChoose={onChooseDuel}
+                />
+              </div>
+            );
+          }
+
+          return (
             <div key={message.id} className="flex flex-col">
               <span className="mb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
                 {t.assistantLabel}
@@ -112,7 +170,24 @@ export function ChatThread({
               )}
               <MessageFooter message={message} models={models} />
             </div>
-          ),
+          );
+        })}
+
+        {/* Duel en cours : deux colonnes streamées côte à côte. */}
+        {duelBranches && (
+          <div className="flex flex-col gap-2" aria-live="polite">
+            <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
+              {t.assistantLabel}
+            </span>
+            <DuelColumns
+              branches={duelBranches}
+              models={models}
+              streaming={streaming}
+              activeRank={activeRank}
+              onOpenCitation={onOpenCitation}
+              onChoose={onChooseDuel}
+            />
+          </div>
         )}
 
         {/* Message assistant en cours de streaming (avant persistance/refetch). */}

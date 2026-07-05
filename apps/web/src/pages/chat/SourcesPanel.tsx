@@ -1,5 +1,4 @@
 import { forwardRef } from 'react';
-import { Link } from 'react-router-dom';
 import { DocTypeIcon } from '../../components/DocTypeIcon';
 import { ExternalLinkIcon } from '../../components/icons';
 import { cn } from '../../lib/cn';
@@ -27,10 +26,11 @@ interface SourceCardProps {
   /** true une fois `citations_final` reçu : les non-citées s'atténuent. */
   finalized: boolean;
   onActivate: (rank: number) => void;
+  onOpen: (citation: CitationOut) => void;
 }
 
 const SourceCard = forwardRef<HTMLDivElement, SourceCardProps>(function SourceCard(
-  { citation, active, finalized, onActivate },
+  { citation, active, finalized, onActivate, onOpen },
   ref,
 ) {
   const anchor = anchorLabel(citation);
@@ -83,13 +83,15 @@ const SourceCard = forwardRef<HTMLDivElement, SourceCardProps>(function SourceCa
         ) : (
           <span />
         )}
-        <Link
-          to={`/library/${citation.document_id}`}
+        {/* Ouvre la visionneuse ancrée au passage exact (US4, FR-011). */}
+        <button
+          type="button"
+          onClick={() => onOpen(citation)}
           className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
         >
           {t.openDocument}
           <ExternalLinkIcon size={12} />
-        </Link>
+        </button>
       </div>
     </div>
   );
@@ -103,6 +105,8 @@ interface SourcesPanelProps {
   /** Réponse terminée sans aucune citation : empty state dédié. */
   noSourcesUsed: boolean;
   onActivate: (rank: number) => void;
+  /** Ouvre la visionneuse ancrée sur le passage cité. */
+  onOpen: (citation: CitationOut) => void;
   cardRef?: (rank: number, el: HTMLDivElement | null) => void;
 }
 
@@ -113,6 +117,7 @@ export function SourcesPanel({
   finalized,
   noSourcesUsed,
   onActivate,
+  onOpen,
   cardRef,
 }: SourcesPanelProps) {
   if (!open) return null;
@@ -150,6 +155,7 @@ export function SourcesPanel({
                 active={activeRank === citation.rank}
                 finalized={finalized}
                 onActivate={onActivate}
+                onOpen={onOpen}
               />
             ))}
           </div>

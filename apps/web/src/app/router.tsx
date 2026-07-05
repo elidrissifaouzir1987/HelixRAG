@@ -7,6 +7,7 @@ import { DocumentDetailPage } from '../pages/DocumentDetailPage';
 import { LibraryPage } from '../pages/LibraryPage';
 import { LoginPage } from '../pages/LoginPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
+import { ProvidersPage } from '../pages/ProvidersPage';
 import { UsersPage } from '../pages/UsersPage';
 import { AppShell } from './AppShell';
 import { RequireAdmin, RequireAuth } from './guards';
@@ -28,6 +29,8 @@ export function AppRoutes() {
 
           <Route element={<RequireAdmin />}>
             <Route path="/users" element={<UsersPage />} />
+            {/* US2 : réglages fournisseurs (clés cloud), admin uniquement */}
+            <Route path="/settings/providers" element={<ProvidersPage />} />
           </Route>
 
           {/* 002-ingestion : Bibliothèque + Connecteurs */}

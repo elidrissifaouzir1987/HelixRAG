@@ -48,6 +48,7 @@ export const strings = {
     connectors: 'Connecteurs',
     collections: 'Collections',
     users: 'Utilisateurs',
+    settings: 'Réglages',
   },
 
   roles: {
@@ -372,6 +373,33 @@ export const strings = {
     noConversations: 'Aucune conversation pour le moment.',
     selectConversation: (title: string) => `Ouvrir « ${title} »`,
 
+    // Gestion des conversations (US3)
+    conversationMenu: (title: string) => `Actions — ${title}`,
+    rename: 'Renommer',
+    renameLabel: 'Nouveau titre de la conversation',
+    renameSave: 'Valider le renommage',
+    renameCancel: 'Annuler le renommage',
+    renamed: 'Conversation renommée',
+    deleteConversation: 'Supprimer',
+    deleteConversationTitle: 'Supprimer la conversation',
+    deleteConversationConfirm: (title: string) =>
+      `Supprimer « ${title} » ? Son historique sera définitivement perdu.`,
+    conversationDeleted: 'Conversation supprimée',
+
+    // Périmètre (scope) de la conversation (US3)
+    scopeButtonAll: 'Périmètre : toutes mes collections',
+    scopeButtonSome: (n: number) =>
+      n === 1 ? 'Périmètre : 1 collection' : `Périmètre : ${n} collections`,
+    scopeLabel: 'Modifier le périmètre de recherche',
+    scopeDialogTitle: 'Périmètre de la conversation',
+    scopeDialogDescription:
+      'Limitez la recherche à certaines de vos collections. Sans sélection, toutes vos collections sont interrogées.',
+    scopeAllOption: 'Toutes mes collections',
+    scopeNoCollections: 'Vous n’appartenez à aucune collection.',
+    scopeStale: 'Périmètre partiellement obsolète : une collection a été supprimée.',
+    scopeUpdated: 'Périmètre mis à jour',
+    scopeSave: 'Appliquer',
+
     // Écran d'accueil (première conversation)
     welcomeTitle: 'Interrogez votre corpus',
     welcomeDescription:
@@ -437,6 +465,19 @@ export const strings = {
     noModels: 'Aucun modèle disponible.',
     modelsLoadError: 'Impossible de charger les modèles',
 
+    // Mode duel (US4)
+    duel: 'Duel',
+    duelLabel: 'Comparer deux modèles côte à côte',
+    duelPickTitle: 'Choisir le second modèle',
+    duelPickDescription:
+      'La prochaine question sera envoyée aux deux modèles. Comparez, puis poursuivez avec celui de votre choix.',
+    duelActiveBadge: (a: string, b: string) => `Duel : ${a} vs ${b}`,
+    duelCancel: 'Quitter le duel',
+    duelColumnLabel: (label: string) => `Réponse — ${label}`,
+    duelContinue: 'Continuer avec celle-ci',
+    duelChosen: 'La conversation reprend avec le modèle retenu.',
+    duelSameModel: 'Choisissez un modèle différent du modèle courant.',
+
     // Erreurs de flux (codes du contrat SSE)
     errors: {
       provider_error: 'Le fournisseur du modèle a renvoyé une erreur. La conversation est intacte.',
@@ -446,5 +487,72 @@ export const strings = {
         'Le modèle local est indisponible : démarrez Ollama ou téléchargez le modèle.',
       invalid_key: 'La clé du fournisseur est invalide ou expirée.',
     } as Record<string, string>,
+  },
+
+  // Viewer ancré (US4) — ouverture d'une source au bon endroit
+  viewer: {
+    title: 'Aperçu de la source',
+    close: 'Fermer l’aperçu',
+    loading: 'Chargement du document…',
+    loadError: 'Impossible d’afficher ce document.',
+    openInLibrary: 'Ouvrir dans la bibliothèque',
+    citedPassage: 'Passage cité',
+    versionLabel: (n: number) => `Version ${n}`,
+    // PDF
+    pdfPageLabel: (page: number) => `Page ${page}`,
+    pdfHighlightFallback:
+      'Le passage cité se trouve sur cette page (surlignage précis indisponible).',
+    // Transcript
+    transcriptEmpty: 'Aucun transcript disponible pour ce document.',
+    // Texte / code
+    textAnchorLabel: 'Section citée',
+  },
+
+  providers: {
+    title: 'Fournisseurs de modèles',
+    description:
+      'Enregistrez les clés des fournisseurs cloud. Les clés sont écrites une seule fois, chiffrées, et jamais réaffichées.',
+    loadError: 'Impossible de charger les fournisseurs',
+    // Libellés des fournisseurs
+    names: {
+      anthropic: 'Anthropic',
+      openai: 'OpenAI',
+      google: 'Google Gemini',
+      openai_compat: 'Compatible OpenAI',
+    } as Record<string, string>,
+    descriptions: {
+      anthropic: 'Modèles Claude d’Anthropic.',
+      openai: 'Modèles GPT d’OpenAI.',
+      google: 'Modèles Gemini de Google.',
+      openai_compat: 'Un endpoint OpenAI-compatible générique (self-hosted, Ollama /v1…).',
+    } as Record<string, string>,
+    // Statuts
+    status: {
+      unset: 'Non configuré',
+      unverified: 'Non vérifié',
+      valid: 'Valide',
+      invalid: 'Invalide',
+    } as Record<string, string>,
+    verifiedAt: (date: string) => `Vérifié le ${date}`,
+    // Champs
+    apiKeyLabel: 'Clé API',
+    apiKeyPlaceholderSet: 'Clé configurée — saisissez une nouvelle clé pour la remplacer',
+    apiKeyPlaceholderEmpty: 'Collez la clé du fournisseur…',
+    baseUrlLabel: 'URL de base (endpoint)',
+    baseUrlPlaceholder: 'https://mon-endpoint.example/v1',
+    baseUrlHint: 'Requis pour un endpoint OpenAI-compatible générique.',
+    // Actions
+    save: 'Enregistrer la clé',
+    saved: 'Clé enregistrée',
+    test: 'Tester la connexion',
+    testing: 'Test en cours…',
+    verifySuccess: 'Connexion valide',
+    verifyInvalid: 'Connexion invalide : vérifiez la clé.',
+    remove: 'Supprimer la clé',
+    removeTitle: 'Supprimer la clé',
+    removeConfirm: (name: string) =>
+      `Supprimer la clé « ${name} » ? Les modèles de ce fournisseur redeviendront indisponibles.`,
+    removed: 'Clé supprimée',
+    forbidden: 'Seuls les administrateurs peuvent gérer les fournisseurs.',
   },
 } as const;

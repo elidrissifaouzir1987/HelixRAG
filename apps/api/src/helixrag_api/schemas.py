@@ -272,6 +272,9 @@ class ConversationOut(BaseModel):
     scope_collection_ids: list[uuid.UUID]
     updated_at: datetime
     message_count: int
+    # Au moins une collection du scope a été supprimée (T020) — le périmètre a
+    # rétréci silencieusement (les ids morts sont ignorés par retrieve).
+    scope_stale: bool = False
 
 
 class CitationOut(BaseModel):
@@ -304,6 +307,10 @@ class MessageOut(BaseModel):
 class PostMessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
     duel_model_id: str | None = Field(default=None, max_length=80)
+
+
+class DuelChooseIn(BaseModel):
+    message_id: uuid.UUID
 
 
 class ModelOut(BaseModel):

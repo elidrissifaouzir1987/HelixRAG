@@ -18,8 +18,12 @@ import type {
 import { ChatThread } from './chat/ChatThread';
 import { Composer } from './chat/Composer';
 import { ConversationSidebar } from './chat/ConversationSidebar';
+import type { DuelBranch } from './chat/DuelColumns';
+import { DuelControl } from './chat/DuelControl';
 import { LOCAL_PROVIDER, ModelSelector } from './chat/ModelSelector';
+import { ScopeControl } from './chat/ScopeControl';
 import { SourcesPanel } from './chat/SourcesPanel';
+import { SourceViewer } from './chat/viewer/SourceViewer';
 import { WelcomeScreen } from './chat/WelcomeScreen';
 
 const t = strings.chat;
@@ -40,6 +44,8 @@ interface StreamState {
   citedRanks: number[] | null;
   suggestions: string[];
   finalized: boolean;
+  /** Branches d'un duel, indexées par message_id (deltas entrelacés). */
+  duel: DuelBranch[] | null;
 }
 
 const EMPTY_STREAM: StreamState = {
@@ -49,6 +55,7 @@ const EMPTY_STREAM: StreamState = {
   citedRanks: null,
   suggestions: [],
   finalized: false,
+  duel: null,
 };
 
 export function ChatPage() {
@@ -60,6 +67,7 @@ export function ChatPage() {
   const [draft, setDraft] = useState('');
   const [sourcesOpen, setSourcesOpen] = useState(true);
   const [activeRank, setActiveRank] = useState<number | null>(null);
+  const [viewerCitation, setViewerCitation] = useState<CitationOut | null>(null);
 
   const [stream, setStream] = useState<StreamState>(EMPTY_STREAM);
   const [streaming, setStreaming] = useState(false);
@@ -68,6 +76,8 @@ export function ChatPage() {
 
   // Modèle sélectionné : suit la conversation, ou choix local pour une conversation neuve.
   const [pendingModelId, setPendingModelId] = useState<string | null>(null);
+  // Modèle du second duelliste, armé pour le PROCHAIN envoi (null = pas de duel).
+  const [duelModelId, setDuelModelId] = useState<string | null>(null);
 
   /* --------------------------------------------------------------- */
   /* Données                                                          */
@@ -85,6 +95,14 @@ export function ChatPage() {
     queryFn: () => api.listConversations(),
   });
   const conversations = conversationsQuery.data ?? [];
+
+  // Collections de l'utilisateur, pour le sélecteur de périmètre (scope).
+  const collectionsQuery = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => api.listCollections(),
+    staleTime: 5 * 60_000,
+  });
+  const collections = collectionsQuery.data ?? [];
 
   const messagesQuery = useQuery({
     queryKey: ['messages', conversationId],
@@ -117,14 +135,32 @@ export function ChatPage() {
 
   // Un flux « actif » côté panneau dès qu'il a émis quoi que ce soit (citations/id),
   // même avant d'accumuler du texte : ses citations priment sur la dernière réponse.
-  const streamActiveForPanel = streaming || stream.messageId !== null || stream.citations.length > 0;
+  const streamActiveForPanel =
+    streaming || stream.messageId !== null || stream.citations.length > 0 || stream.duel !== null;
 
   // Citations affichées dans le panneau : le flux en cours prime, sinon la dernière réponse.
+  // En duel, on agrège les citations des deux branches (dédupliquées par rang/chunk).
   const panelCitations = useMemo<CitationOut[]>(() => {
-    if (streamActiveForPanel) return stream.citations;
+    if (streamActiveForPanel) {
+      if (stream.duel) {
+        const seen = new Set<string>();
+        const merged: CitationOut[] = [];
+        for (const branch of stream.duel) {
+          for (const c of branch.citations) {
+            const key = `${c.rank}:${c.chunk_id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(c);
+            }
+          }
+        }
+        return merged;
+      }
+      return stream.citations;
+    }
     const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
     return lastAssistant?.citations ?? [];
-  }, [streamActiveForPanel, stream.citations, messages]);
+  }, [streamActiveForPanel, stream.citations, stream.duel, messages]);
 
   const finalized = streamActiveForPanel
     ? stream.finalized
@@ -132,6 +168,7 @@ export function ChatPage() {
   const noSourcesUsed =
     !streaming &&
     finalized &&
+    !stream.duel &&
     panelCitations.length > 0 &&
     panelCitations.every((c) => !c.was_cited);
 
@@ -139,14 +176,34 @@ export function ChatPage() {
   /* Panneau sources : ouverture + surlignage depuis une citation      */
   /* --------------------------------------------------------------- */
 
-  const openCitation = useCallback((rank: number) => {
-    setSourcesOpen(true);
-    setActiveRank(rank);
-    // Défilement vers la carte correspondante une fois le panneau monté.
-    requestAnimationFrame(() => {
-      cardRefs.current.get(rank)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
-  }, []);
+  const openCitation = useCallback(
+    (rank: number) => {
+      setSourcesOpen(true);
+      setActiveRank(rank);
+      requestAnimationFrame(() => {
+        cardRefs.current.get(rank)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    },
+    [],
+  );
+
+  // Ouvre la visionneuse ancrée sur le passage d'un rang donné (depuis un badge [n]
+  // ou le bouton « Ouvrir » d'une carte source).
+  const openViewer = useCallback(
+    (citation: CitationOut) => {
+      setViewerCitation(citation);
+    },
+    [],
+  );
+
+  const openViewerByRank = useCallback(
+    (rank: number) => {
+      const citation = panelCitations.find((c) => c.rank === rank);
+      if (citation) setViewerCitation(citation);
+      else openCitation(rank);
+    },
+    [panelCitations, openCitation],
+  );
 
   /* --------------------------------------------------------------- */
   /* Envoi d'un message (SSE)                                          */
@@ -166,26 +223,66 @@ export function ChatPage() {
         body,
         signal: controller.signal,
         onMessageStart: (data) =>
-          setStream((s) => ({ ...s, messageId: data.message_id })),
+          setStream((s) => {
+            // Duel : le serveur annonce les deux modèles ; on prépare deux branches
+            // vides que les deltas viendront remplir selon leur message_id.
+            if (data.duel_model_ids && data.duel_model_ids.length === 2) {
+              return {
+                ...s,
+                messageId: data.message_id,
+                duel: data.duel_model_ids.map((modelId) => ({
+                  messageId: null,
+                  modelId,
+                  content: '',
+                  citations: [],
+                  finalized: false,
+                })),
+              };
+            }
+            return { ...s, messageId: data.message_id };
+          }),
         onCitations: (data) => {
-          // Le panneau se remplit AVANT le texte : sources visibles immédiatement.
           setSourcesOpen(true);
           setStream((s) => ({ ...s, citations: data.passages }));
         },
         onDelta: (data) =>
-          setStream((s) => ({ ...s, content: s.content + data.text })),
+          setStream((s) => {
+            // Duel : router le fragment vers la branche du bon message_id. La première
+            // branche « libre » (messageId null) adopte ce message_id.
+            if (s.duel && data.message_id) {
+              const duel = routeDuelDelta(s.duel, data.message_id, data.text);
+              return { ...s, duel };
+            }
+            return { ...s, content: s.content + data.text };
+          }),
         onCitationsFinal: (data) =>
-          setStream((s) => ({
-            ...s,
-            citedRanks: data.cited_ranks,
-            finalized: true,
-            citations: s.citations.map((c) => ({
-              ...c,
-              was_cited: data.cited_ranks.includes(c.rank),
-            })),
-          })),
-        onSuggestions: (data) =>
-          setStream((s) => ({ ...s, suggestions: data.items })),
+          setStream((s) => {
+            if (s.duel && data.message_id) {
+              return {
+                ...s,
+                duel: s.duel.map((b) =>
+                  b.messageId === data.message_id
+                    ? {
+                        ...b,
+                        finalized: true,
+                        citations: mergeCited(b.citations, s.citations, data.cited_ranks),
+                      }
+                    : b,
+                ),
+                finalized: true,
+              };
+            }
+            return {
+              ...s,
+              citedRanks: data.cited_ranks,
+              finalized: true,
+              citations: s.citations.map((c) => ({
+                ...c,
+                was_cited: data.cited_ranks.includes(c.rank),
+              })),
+            };
+          }),
+        onSuggestions: (data) => setStream((s) => ({ ...s, suggestions: data.items })),
         onError: (data) => {
           errored.value = data;
         },
@@ -198,8 +295,6 @@ export function ChatPage() {
         toast({ title: errored.value.message, variant: 'danger' });
       }
 
-      // Rafraîchit messages + conversations (titre auto, récence) depuis le serveur,
-      // qui a persisté le message final (complet/interrompu/erreur) et ses citations.
       await queryClient.invalidateQueries({ queryKey: ['messages', targetConversationId] });
       await queryClient.invalidateQueries({ queryKey: ['conversations'] });
     },
@@ -213,7 +308,6 @@ export function ChatPage() {
 
       let targetId = conversationId ?? null;
 
-      // Pas de conversation active : on en crée une avec le modèle présélectionné.
       if (!targetId) {
         const modelId = selectedModelId || defaultModelId(models);
         if (!modelId) {
@@ -235,7 +329,6 @@ export function ChatPage() {
       }
 
       setDraft('');
-      // Message utilisateur optimiste : affiché immédiatement dans le fil.
       queryClient.setQueryData<MessageOut[]>(['messages', targetId], (prev) => {
         const base = prev ?? [];
         const optimistic: MessageOut = {
@@ -252,9 +345,12 @@ export function ChatPage() {
         return [...base, optimistic];
       });
 
-      await runStream(targetId, `/conversations/${targetId}/messages`, { content: trimmed });
+      // Duel armé : la question part vers les deux modèles ; on désarme ensuite.
+      const body = duelModelId ? { content: trimmed, duel_model_id: duelModelId } : { content: trimmed };
+      setDuelModelId(null);
+      await runStream(targetId, `/conversations/${targetId}/messages`, body);
     },
-    [conversationId, streaming, selectedModelId, models, queryClient, navigate, runStream],
+    [conversationId, streaming, selectedModelId, models, duelModelId, queryClient, navigate, runStream],
   );
 
   const handleRegenerate = useCallback(async () => {
@@ -267,13 +363,33 @@ export function ChatPage() {
   }, []);
 
   /* --------------------------------------------------------------- */
-  /* Conversations : création vide + sélection                        */
+  /* Duel : choix de la branche à conserver                           */
+  /* --------------------------------------------------------------- */
+
+  const handleChooseDuel = useCallback(
+    async (messageId: string) => {
+      if (!conversationId) return;
+      try {
+        await api.chooseDuel(conversationId, messageId);
+        setStream(EMPTY_STREAM);
+        toast({ title: t.duelChosen, variant: 'success' });
+        await queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
+      } catch (error) {
+        toast({ title: errorMessage(error), variant: 'danger' });
+      }
+    },
+    [conversationId, queryClient],
+  );
+
+  /* --------------------------------------------------------------- */
+  /* Conversations : création vide + sélection + gestion               */
   /* --------------------------------------------------------------- */
 
   const handleNewConversation = useCallback(() => {
     if (streaming) return;
     setCreating(true);
     setPendingModelId(defaultModelId(models));
+    setDuelModelId(null);
     setDraft('');
     navigate('/chat');
     setCreating(false);
@@ -306,6 +422,53 @@ export function ChatPage() {
     [conversationId, queryClient],
   );
 
+  const handleRenameConversation = useCallback(
+    async (id: string, title: string) => {
+      try {
+        const updated = await api.updateConversation(id, { title });
+        queryClient.setQueryData<ConversationOut[]>(['conversations'], (prev) =>
+          (prev ?? []).map((c) => (c.id === id ? updated : c)),
+        );
+        toast({ title: t.renamed, variant: 'success' });
+      } catch (error) {
+        toast({ title: errorMessage(error), variant: 'danger' });
+      }
+    },
+    [queryClient],
+  );
+
+  const handleDeleteConversation = useCallback(
+    async (id: string) => {
+      try {
+        await api.deleteConversation(id);
+        queryClient.setQueryData<ConversationOut[]>(['conversations'], (prev) =>
+          (prev ?? []).filter((c) => c.id !== id),
+        );
+        toast({ title: t.conversationDeleted, variant: 'success' });
+        if (id === conversationId) navigate('/chat');
+      } catch (error) {
+        toast({ title: errorMessage(error), variant: 'danger' });
+      }
+    },
+    [conversationId, queryClient, navigate],
+  );
+
+  const handleScopeChange = useCallback(
+    async (ids: string[]) => {
+      if (!conversationId) return;
+      try {
+        const updated = await api.updateConversation(conversationId, { scope_collection_ids: ids });
+        queryClient.setQueryData<ConversationOut[]>(['conversations'], (prev) =>
+          (prev ?? []).map((c) => (c.id === conversationId ? updated : c)),
+        );
+        toast({ title: t.scopeUpdated, variant: 'success' });
+      } catch (error) {
+        toast({ title: errorMessage(error), variant: 'danger' });
+      }
+    },
+    [conversationId, queryClient],
+  );
+
   // Abandon du flux si l'utilisateur quitte la page pendant le streaming.
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -313,9 +476,11 @@ export function ChatPage() {
   useEffect(() => {
     setStream(EMPTY_STREAM);
     setActiveRank(null);
+    setDuelModelId(null);
+    setViewerCitation(null);
   }, [conversationId]);
 
-  const hasContent = messages.length > 0 || streaming;
+  const hasContent = messages.length > 0 || streaming || stream.duel !== null;
   const suggestions = stream.suggestions.length > 0 ? stream.suggestions : persistedSuggestions;
 
   /* --------------------------------------------------------------- */
@@ -333,6 +498,8 @@ export function ChatPage() {
         onSelect={handleSelectConversation}
         onNew={handleNewConversation}
         onRetry={() => void conversationsQuery.refetch()}
+        onRename={(id, title) => void handleRenameConversation(id, title)}
+        onDelete={(id) => void handleDeleteConversation(id)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -341,8 +508,24 @@ export function ChatPage() {
             <h1 className="truncate text-base font-semibold text-text-primary">
               {activeConversation?.title?.trim() || t.title}
             </h1>
+            {activeConversation && (
+              <ScopeControl
+                collections={collections}
+                scopeIds={activeConversation.scope_collection_ids}
+                disabled={streaming}
+                onApply={(ids) => void handleScopeChange(ids)}
+              />
+            )}
           </div>
           <div className="flex items-center gap-2">
+            <DuelControl
+              models={models}
+              currentModelId={selectedModelId}
+              duelModelId={duelModelId}
+              disabled={streaming}
+              onStart={setDuelModelId}
+              onCancel={() => setDuelModelId(null)}
+            />
             <ModelSelector
               models={models}
               selectedId={selectedModelId}
@@ -372,12 +555,14 @@ export function ChatPage() {
             models={models}
             streaming={streaming}
             streamingContent={stream.content || null}
-            streamingActive={streaming}
+            streamingActive={streaming && stream.duel === null}
+            duelBranches={stream.duel}
             activeRank={activeRank}
             suggestions={suggestions}
-            onOpenCitation={openCitation}
+            onOpenCitation={openViewerByRank}
             onRegenerate={() => void handleRegenerate()}
             onSuggestion={(text) => void sendMessage(text)}
+            onChooseDuel={(messageId) => void handleChooseDuel(messageId)}
           />
         ) : (
           <WelcomeScreen onExample={(question) => void sendMessage(question)} />
@@ -399,8 +584,48 @@ export function ChatPage() {
         finalized={finalized}
         noSourcesUsed={noSourcesUsed}
         onActivate={setActiveRank}
+        onOpen={openViewer}
         cardRef={(rank, el) => cardRefs.current.set(rank, el)}
       />
+
+      {viewerCitation && (
+        <SourceViewer citation={viewerCitation} onClose={() => setViewerCitation(null)} />
+      )}
     </div>
   );
+}
+
+/* ----------------------------------------------------------------- */
+/* Helpers duel (pure)                                                */
+/* ----------------------------------------------------------------- */
+
+/** Route un fragment vers la branche du bon message_id ; adopte la 1re branche libre. */
+function routeDuelDelta(branches: DuelBranch[], messageId: string, text: string): DuelBranch[] {
+  let claimed = false;
+  const next = branches.map((b) => {
+    if (b.messageId === messageId) {
+      claimed = true;
+      return { ...b, content: b.content + text };
+    }
+    return b;
+  });
+  if (claimed) return next;
+  // Première branche non encore associée à un message_id → elle l'adopte.
+  const freeIndex = next.findIndex((b) => b.messageId === null);
+  if (freeIndex >= 0) {
+    next[freeIndex] = { ...next[freeIndex], messageId, content: next[freeIndex].content + text };
+  }
+  return next;
+}
+
+/** Sous-ensemble des citations réellement citées par une branche (was_cited=true). */
+function mergeCited(
+  existing: CitationOut[],
+  provided: CitationOut[],
+  citedRanks: number[],
+): CitationOut[] {
+  const source = existing.length > 0 ? existing : provided;
+  return source
+    .filter((c) => citedRanks.includes(c.rank))
+    .map((c) => ({ ...c, was_cited: true }));
 }

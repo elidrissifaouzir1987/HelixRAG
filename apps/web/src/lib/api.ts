@@ -16,6 +16,10 @@ import type {
   MessageOut,
   ModelOut,
   Paginated,
+  ProviderId,
+  ProviderOut,
+  ProviderUpsertInput,
+  ProviderVerifyOut,
   Role,
   SearchResultOut,
   SessionOut,
@@ -23,6 +27,7 @@ import type {
   SourceOut,
   SourceRunOut,
   SourceUpdateInput,
+  TranscriptOut,
   UserOut,
 } from './types';
 
@@ -262,4 +267,49 @@ export const api = {
     request<void>(`/conversations/${id}`, { method: 'DELETE' }),
   listMessages: (conversationId: string) =>
     request<MessageOut[]>(`/conversations/${conversationId}/messages`),
+
+  // US4 — après un duel, l'utilisateur retient une branche (message_id) et l'autre
+  // est marquée supersédée côté serveur ; la conversation reprend en mode normal.
+  chooseDuel: (conversationId: string, messageId: string) =>
+    request<void>(`/conversations/${conversationId}/duel/choose`, {
+      method: 'POST',
+      body: { message_id: messageId },
+    }),
+
+  // US2 — Fournisseurs (admin). La clé est write-only : GET ne la renvoie jamais.
+  listProviders: () => request<ProviderOut[]>('/providers'),
+  upsertProvider: (provider: ProviderId, input: ProviderUpsertInput) =>
+    request<void>(`/providers/${provider}`, { method: 'PUT', body: input }),
+  verifyProvider: (provider: ProviderId) =>
+    request<ProviderVerifyOut>(`/providers/${provider}/verify`, { method: 'POST' }),
+  deleteProvider: (provider: ProviderId) =>
+    request<void>(`/providers/${provider}`, { method: 'DELETE' }),
+
+  // US4 — Viewer ancré : blob brut (via URL construite ailleurs) + transcript.
+  getTranscript: (documentId: string, versionNo: number) =>
+    request<TranscriptOut>(`/documents/${documentId}/versions/${versionNo}/transcript`),
 };
+
+/** URL brute d'un blob de version (viewer). Sert de clé de cache et d'identifiant. */
+export function blobUrl(documentId: string, versionNo: number): string {
+  return `${BASE_URL}/documents/${documentId}/versions/${versionNo}/blob`;
+}
+
+/**
+ * Récupère un blob de version authentifié (Bearer + cookie refresh). Nécessaire pour
+ * le viewer : le blob est protégé, on ne peut pas pointer un <embed src> dessus sans
+ * en-tête. Renvoie les octets bruts (pdfjs, texte, etc.). Rejette une ApiError propre.
+ */
+export async function fetchBlob(documentId: string, versionNo: number): Promise<Blob> {
+  const path = `/documents/${documentId}/versions/${versionNo}/blob`;
+  const response = await fetch(`${BASE_URL}${path}`, {
+    credentials: 'include',
+    headers: { ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+  });
+  if (response.status === 401) {
+    const session = await refreshSession();
+    if (session) return fetchBlob(documentId, versionNo);
+  }
+  if (!response.ok) throw await toApiError(response);
+  return response.blob();
+}
