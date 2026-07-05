@@ -26,7 +26,7 @@
 - [x] T011 (revue 3 agents, 7 correctifs `22216fc`) /code-review (medium) sur le delta 004→006 → corrections des défauts confirmés
 - [x] T012 (AdminPage inspectée live + interactions quota prouvées, correctifs UI dans `22216fc`) Audit UI transverse (grille impeccable) écran par écran → corrections
 - [x] T013 /speckit-analyze + rapport-final.md (feature) + **rapport-projet.md** (6 phases, preuves live, suite chronométrée SC-007, limites/backlog)
-- [ ] T014 Merge FF 006-admin-packaging → main — PROJET LIVRÉ
+- [x] T014 Merge FF 006-admin-packaging → main — PROJET LIVRÉ
 
 ## Agents
 
