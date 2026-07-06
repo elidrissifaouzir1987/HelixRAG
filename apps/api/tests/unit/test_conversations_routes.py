@@ -82,6 +82,7 @@ async def test_user_a_cannot_see_user_b_conversation(client: AsyncClient) -> Non
     assert resp.status_code == 404
 
 
+@pytest.mark.usefixtures("fake_ml")  # le stream embarque le retrieval → embed
 async def test_post_message_sse_flow(client: AsyncClient, app: FastAPI) -> None:
     await _seed_corpus(app, "member-sse@test.dev")
     token = await login_token(client, "member-sse@test.dev")

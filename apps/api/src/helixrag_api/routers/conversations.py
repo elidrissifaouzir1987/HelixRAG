@@ -516,12 +516,15 @@ async def _guarded_stream(
     force_web: bool = False,
 ) -> AsyncIterator[ServerSentEvent]:
     lock = _locks(request).setdefault(conversation_id, asyncio.Lock())
-    # Acquisition non bloquante : `locked()` puis `async with` laissait une
-    # fenêtre où deux requêtes simultanées se sérialisaient au lieu du 409.
-    try:
-        await asyncio.wait_for(lock.acquire(), timeout=0.001)
-    except TimeoutError:
-        raise GenerationInProgressError() from None
+    # Refus immédiat si une génération est en cours (contrat 409). Le couple
+    # locked()+acquire() est atomique : sur un verrou libre, acquire() ne
+    # suspend jamais la coroutine (fast path CPython), aucune autre tâche ne
+    # peut s'intercaler. NE PAS remplacer par wait_for(acquire, ~0) : sur un
+    # runner chargé le délai expire avant même l'acquisition d'un verrou libre
+    # (faux 409 vus en CI Linux).
+    if lock.locked():
+        raise GenerationInProgressError()
+    await lock.acquire()
     try:
         async for event in _stream_events(
             request, settings, conversation_id, user_id, question,

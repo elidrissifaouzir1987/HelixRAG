@@ -159,6 +159,7 @@ async def _set_user_quota_and_spend(
         await session.commit()
 
 
+@pytest.mark.usefixtures("fake_ml")  # le message local streame → retrieval → embed
 async def test_paid_message_402_local_ok(client: AsyncClient, app: FastAPI) -> None:
     email = "sc002@test.dev"
     await _seed_member(app, email)
@@ -219,6 +220,7 @@ async def test_duel_blocked_on_paid_branch(client: AsyncClient, app: FastAPI) ->
     assert events == [("__status__", {"code": 402})]
 
 
+@pytest.mark.usefixtures("fake_ml")  # le message débloqué streame → retrieval → embed
 async def test_raising_quota_unblocks(client: AsyncClient, app: FastAPI) -> None:
     email = "raise@test.dev"
     await _seed_member(app, email)

@@ -100,6 +100,7 @@ async def test_force_web_409_without_provider(client: AsyncClient, app: FastAPI)
     assert resp.json()["error"]["code"] == "web_unavailable"
 
 
+@pytest.mark.usefixtures("fake_ml")  # le stream embarque le retrieval → embed
 async def test_force_web_extends_answer(
     client: AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -133,6 +134,7 @@ async def test_force_web_extends_answer(
     assert web_cits[0]["chunk_id"] is None
 
 
+@pytest.mark.usefixtures("fake_ml")  # le stream embarque le retrieval → embed
 async def test_auto_bascule_when_web_enabled(
     client: AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -156,6 +158,7 @@ async def test_auto_bascule_when_web_enabled(
     assert "web_search" in [e[0] for e in events]
 
 
+@pytest.mark.usefixtures("fake_ml")  # le stream embarque le retrieval → embed
 async def test_provider_failure_does_not_break_route(
     client: AsyncClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch
 ) -> None:

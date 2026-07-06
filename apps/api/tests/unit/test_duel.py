@@ -236,6 +236,7 @@ async def _consume_sse(
     return events
 
 
+@pytest.mark.usefixtures("fake_ml")  # le stream embarque le retrieval → embed
 async def test_duel_route_and_choose(client: AsyncClient, app: FastAPI) -> None:
     await _seed_and_override(app, "duel-route@test.dev")
     token = await login_token(client, "duel-route@test.dev")
