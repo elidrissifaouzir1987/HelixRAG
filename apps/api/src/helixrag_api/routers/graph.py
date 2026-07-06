@@ -64,6 +64,7 @@ def _graph_out(result: GraphResult) -> GraphOut:
             GraphNodeOut(
                 id=n.id, kind=n.kind, label=n.label, degree=n.degree,
                 entity_kind=n.entity_kind, doc_type=n.doc_type,
+                community=n.community,
             )
             for n in result.nodes
         ],

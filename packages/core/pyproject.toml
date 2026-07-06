@@ -19,6 +19,8 @@ dependencies = [
     "tree-sitter-language-pack>=0.4",
     "gitpython>=3.1",
     "watchfiles>=1.0",
+    # Communautés du graphe (Louvain pur Python, déterministe avec seed).
+    "networkx>=3.4",
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
     "croniter>=3.0",

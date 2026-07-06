@@ -538,6 +538,8 @@ export interface GraphNode {
   doc_type?: DocType;
   /** Nombre de liens : pilote la taille du nœud. */
   degree: number;
+  /** Communauté Louvain du sous-graphe autorisé (couleur « Communautés »). */
+  community?: number | null;
 }
 
 /** Une arête du graphe (source → destination), typée et pondérée. */

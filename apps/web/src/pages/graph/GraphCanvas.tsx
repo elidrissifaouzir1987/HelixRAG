@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ForceGraphMethods, NodeObject } from 'react-force-graph-2d';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { GraphEdge, GraphNode, GraphOut } from '../../lib/types';
-import type { GraphStyleMode } from './graphStyle';
+import type { GraphColorMode, GraphStyleMode } from './graphStyle';
 import {
+  communityColor,
   edgeColor,
   nodeColor,
   nodeRadius,
@@ -42,6 +43,8 @@ interface GraphCanvasProps {
   selectedNodeId?: string | null;
   /** Style de rendu (défaut : constellation). */
   styleMode?: GraphStyleMode;
+  /** Couleur des nœuds : type d'entité (défaut) ou communauté Louvain. */
+  colorMode?: GraphColorMode;
 }
 
 /** Phase stable par nœud (dérive désynchronisée, déterministe par id). */
@@ -65,9 +68,17 @@ export default function GraphCanvas({
   focusNodeId,
   selectedNodeId,
   styleMode = 'constellation',
+  colorMode = 'kind',
 }: GraphCanvasProps) {
   const obsidian = styleMode === 'obsidian';
   const radiusOf = obsidian ? nodeRadiusObsidian : nodeRadius;
+  const colorOf = useCallback(
+    (n: GraphNode, palette: GraphPalette): string =>
+      colorMode === 'community' && n.community != null
+        ? communityColor(n.community)
+        : nodeColor(n, palette),
+    [colorMode],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<GraphNode, GraphEdge> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -241,7 +252,7 @@ export default function GraphCanvas({
             const isSelected = selectedNodeId === n.id;
             const isHovered = hoverRef.current === n.id;
             const lit = inSpotlight(n.id) || isSelected;
-            const color = nodeColor(n, palette);
+            const color = colorOf(n, palette);
             const x = n.x ?? 0;
             const y = n.y ?? 0;
             const isHub = n.degree >= labelDegreeThreshold;

@@ -15,8 +15,11 @@ import { EntityListView } from './graph/EntityListView';
 import { ExtractDialog } from './graph/ExtractDialog';
 import { GraphLegend } from './graph/GraphLegend';
 import {
+  loadGraphColors,
   loadGraphStyle,
+  saveGraphColors,
   saveGraphStyle,
+  type GraphColorMode,
   type GraphStyleMode,
 } from './graph/graphStyle';
 import { ENTITY_KINDS } from './graph/graphTheme';
@@ -51,6 +54,7 @@ export function GraphPage() {
   // Affichage + sélection
   const [view, setView] = useState<GraphView>('graph');
   const [styleMode, setStyleMode] = useState<GraphStyleMode>(() => loadGraphStyle());
+  const [colorMode, setColorMode] = useState<GraphColorMode>(() => loadGraphColors());
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [extractOpen, setExtractOpen] = useState(false);
@@ -94,6 +98,11 @@ export function GraphPage() {
   const handleStyleMode = (mode: GraphStyleMode) => {
     setStyleMode(mode);
     saveGraphStyle(mode);
+  };
+
+  const handleColorMode = (mode: GraphColorMode) => {
+    setColorMode(mode);
+    saveGraphColors(mode);
   };
 
   const isEmpty = graph !== undefined && graph.total_nodes === 0 && !q && !entityKind && !collectionId;
@@ -147,30 +156,54 @@ export function GraphPage() {
           ))}
         </Select>
 
-        {/* Style de rendu (constellation / Obsidian) — pertinent en vue graphe */}
+        {/* Réglages de rendu (style + couleur) — pertinents en vue graphe */}
         {view === 'graph' && (
-          <div
-            role="group"
-            aria-label={t.styleToggleLabel}
-            className="ml-auto flex items-center gap-0.5 rounded-sm border border-border p-0.5"
-          >
-            {(['constellation', 'obsidian'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => handleStyleMode(mode)}
-                aria-pressed={styleMode === mode}
-                className={cn(
-                  'rounded-[4px] px-3 py-1 text-sm font-medium transition-colors',
-                  styleMode === mode
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
-                )}
-              >
-                {mode === 'constellation' ? t.styleConstellation : t.styleObsidian}
-              </button>
-            ))}
-          </div>
+          <>
+            <div
+              role="group"
+              aria-label={t.styleToggleLabel}
+              className="ml-auto flex items-center gap-0.5 rounded-sm border border-border p-0.5"
+            >
+              {(['constellation', 'obsidian'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => handleStyleMode(mode)}
+                  aria-pressed={styleMode === mode}
+                  className={cn(
+                    'rounded-[4px] px-3 py-1 text-sm font-medium transition-colors',
+                    styleMode === mode
+                      ? 'bg-accent-soft text-accent'
+                      : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                  )}
+                >
+                  {mode === 'constellation' ? t.styleConstellation : t.styleObsidian}
+                </button>
+              ))}
+            </div>
+            <div
+              role="group"
+              aria-label={t.colorToggleLabel}
+              className="flex items-center gap-0.5 rounded-sm border border-border p-0.5"
+            >
+              {(['kind', 'community'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => handleColorMode(mode)}
+                  aria-pressed={colorMode === mode}
+                  className={cn(
+                    'rounded-[4px] px-3 py-1 text-sm font-medium transition-colors',
+                    colorMode === mode
+                      ? 'bg-accent-soft text-accent'
+                      : 'text-text-secondary hover:bg-surface-2 hover:text-text-primary',
+                  )}
+                >
+                  {mode === 'kind' ? t.colorByKind : t.colorByCommunity}
+                </button>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Bascule graphe / liste (a11y) */}
@@ -250,10 +283,11 @@ export function GraphPage() {
                     focusNodeId={focusNodeId}
                     selectedNodeId={selectedNode?.id}
                     styleMode={styleMode}
+                    colorMode={colorMode}
                   />
                 </Suspense>
                 <div className="absolute bottom-4 left-4">
-                  <GraphLegend />
+                  <GraphLegend colorMode={colorMode} />
                 </div>
               </>
             )

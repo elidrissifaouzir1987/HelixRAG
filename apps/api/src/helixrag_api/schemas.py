@@ -412,6 +412,8 @@ class GraphNodeOut(BaseModel):
     degree: int
     entity_kind: str | None = None
     doc_type: str | None = None
+    # Communauté Louvain du sous-graphe autorisé (couleur « Communautés » UI).
+    community: int | None = None
 
 
 class GraphEdgeSchemaOut(BaseModel):

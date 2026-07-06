@@ -71,6 +71,8 @@ async def test_extract_then_graph_populated(
     assert body["total_nodes"] >= 1
     assert any(n["kind"] == "entity" for n in body["nodes"])
     assert "truncated" in body
+    # Communautés : chaque nœud servi porte un numéro (Louvain sur le sous-graphe).
+    assert all(isinstance(n["community"], int) for n in body["nodes"])
 
 
 async def test_extract_forbidden_for_member(

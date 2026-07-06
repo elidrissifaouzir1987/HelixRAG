@@ -114,3 +114,13 @@ export function nodeRadius(degree: number): number {
 export function nodeRadiusObsidian(degree: number): number {
   return Math.max(2, Math.min(9, 2 + Math.sqrt(Math.max(0, degree)) * 1.25));
 }
+
+/**
+ * Couleur d'une communauté Louvain : teintes espacées par l'angle d'or (137,5°)
+ * — des couleurs bien distinctes quel que soit le nombre de communautés, en
+ * OKLCH (luminance/chroma constants, lisibles sur les deux thèmes).
+ */
+export function communityColor(index: number): string {
+  const hue = Math.round((index * 137.5) % 360);
+  return `oklch(0.66 0.15 ${hue})`;
+}

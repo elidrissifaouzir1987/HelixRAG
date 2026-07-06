@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from helixrag_core.graph.communities import assign_communities
 from helixrag_core.models.collection import CollectionMember
 from helixrag_core.models.document import (
     Chunk,
@@ -45,6 +46,8 @@ class GraphNode:
     degree: int
     entity_kind: str | None = None
     doc_type: str | None = None
+    # Communauté Louvain (calculée sur le sous-graphe autorisé, stable).
+    community: int | None = None
 
 
 @dataclass(frozen=True)
@@ -294,6 +297,11 @@ async def build_graph(
     for (a, b), w in co_weight.items():
         if a in kept_ids and b in kept_ids:
             edges.append(GraphEdgeOut(src=a, dst=b, relation="co_occurs", weight=float(w)))
+
+    # Communautés Louvain sur le sous-graphe autorisé final (après plafond) :
+    # calculées APRÈS le cloisonnement R1, jamais sur le graphe global.
+    membership = assign_communities([n.id for n in nodes], edges)
+    nodes = [replace(n, community=membership.get(n.id)) for n in nodes]
 
     return GraphResult(
         nodes=nodes, edges=edges, truncated=truncated, total_nodes=total_nodes

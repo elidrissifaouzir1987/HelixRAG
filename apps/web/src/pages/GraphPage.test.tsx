@@ -30,12 +30,14 @@ vi.mock('./graph/GraphCanvas', () => ({
     data,
     onNodeClick,
     styleMode,
+    colorMode,
   }: {
     data: { nodes: { id: string; label: string }[] };
     onNodeClick: (node: unknown) => void;
     styleMode?: string;
+    colorMode?: string;
   }) => (
-    <div data-testid="graph-canvas" data-style={styleMode}>
+    <div data-testid="graph-canvas" data-style={styleMode} data-color={colorMode}>
       {data.nodes.map((node) => (
         <button key={node.id} type="button" onClick={() => onNodeClick(node)}>
           canvas:{node.label}
@@ -272,6 +274,28 @@ describe('GraphPage (004-graphe)', () => {
     expect(
       screen.queryByRole('group', { name: strings.graph.styleToggleLabel }),
     ).not.toBeInTheDocument();
+  });
+
+  it('bascule la couleur Type ↔ Communautés, adapte la légende et persiste', async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem('omniscia-graph-colors');
+    renderPage();
+
+    // Défaut : couleur par type, légende des types visible.
+    const canvas = await screen.findByTestId('graph-canvas');
+    expect(canvas).toHaveAttribute('data-color', 'kind');
+    expect(screen.getByText(strings.graph.legendEntities)).toBeInTheDocument();
+
+    // Bascule → prop du canvas + phrase de légende communautés + persistance.
+    const group = screen.getByRole('group', { name: strings.graph.colorToggleLabel });
+    await user.click(
+      within(group).getByRole('button', { name: strings.graph.colorByCommunity }),
+    );
+    expect(screen.getByTestId('graph-canvas')).toHaveAttribute('data-color', 'community');
+    expect(screen.getByText(strings.graph.legendCommunities)).toBeInTheDocument();
+    expect(screen.queryByText(strings.graph.legendEntities)).not.toBeInTheDocument();
+    expect(localStorage.getItem('omniscia-graph-colors')).toBe('community');
+    localStorage.removeItem('omniscia-graph-colors');
   });
 
   it('relit le style persisté au montage (obsidian)', async () => {

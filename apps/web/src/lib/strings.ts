@@ -734,6 +734,13 @@ export const strings = {
     styleConstellation: 'Constellation',
     styleObsidian: 'Obsidian',
 
+    // Couleur des nœuds : par type d’entité ou par communauté détectée
+    colorToggleLabel: 'Choisir la couleur des nœuds',
+    colorByKind: 'Type',
+    colorByCommunity: 'Communautés',
+    legendCommunities:
+      'Couleurs par communauté : groupes thématiques détectés automatiquement.',
+
     // Bandeau de troncature
     truncatedBanner: (shown: number) =>
       `${shown} nœuds les plus connectés affichés — affinez les filtres pour en voir davantage.`,
