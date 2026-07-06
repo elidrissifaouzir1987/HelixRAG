@@ -91,6 +91,21 @@ Guides détaillés : **[docs/installation.md](docs/installation.md)** ·
 
 ## Installation native (Windows, dev)
 
+### Démarrage en un clic (installation déjà faite)
+
+Double-cliquer **`Omniscia.cmd`** à la racine — ou :
+
+```powershell
+.\scripts\start.ps1        # tout démarrer + ouvrir le navigateur
+.\scripts\stop.ps1         # tout arrêter (Ollama non touché)
+```
+
+Le script lance ml-inference (:8100), l'API (:8000) et le web (:5173) chacun dans
+sa fenêtre (logs visibles), attend leurs healthchecks, signale si Ollama manque,
+réutilise tout service déjà actif, puis ouvre http://localhost:5173.
+
+### Installation pas à pas (premier setup)
+
 ```powershell
 # 1. Backend (workspace uv : packages/core + apps/api + apps/workers)
 uv sync

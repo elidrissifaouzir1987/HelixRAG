@@ -1,4 +1,4 @@
-# Démarre l'environnement de dev natif : API (port 8000) + web (port 5173).
+﻿# Démarre l'environnement de dev natif : API (port 8000) + web (port 5173).
 # Prérequis : .env complet à la racine (voir infra/compose/.env.example).
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

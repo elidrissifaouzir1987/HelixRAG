@@ -1,4 +1,4 @@
-# Vérification complète du socle (SC-006 : < 5 min).
+﻿# Vérification complète du socle (SC-006 : < 5 min).
 # Usage : .\scripts\verify.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
