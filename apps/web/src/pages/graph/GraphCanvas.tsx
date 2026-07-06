@@ -2,24 +2,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ForceGraphMethods, NodeObject } from 'react-force-graph-2d';
 import ForceGraph2D from 'react-force-graph-2d';
 import type { GraphEdge, GraphNode, GraphOut } from '../../lib/types';
+import type { GraphStyleMode } from './graphStyle';
 import {
   edgeColor,
   nodeColor,
   nodeRadius,
+  nodeRadiusObsidian,
   resolveGraphPalette,
   type GraphPalette,
 } from './graphTheme';
 
 /**
- * Rendu canvas du graphe — direction « constellation vivante » :
+ * Rendu canvas du graphe — deux styles au choix (toggle persisté) :
  *
+ * « Constellation vivante » (défaut) :
  * - le layout se pose, puis chaque nœud DÉRIVE doucement autour de sa position
  *   (force sinusoïdale perpétuelle, coupée si prefers-reduced-motion) ;
  * - chaque nœud porte un halo de sa propre couleur (profondeur sans coût) ;
- * - survol = « spotlight » : le nœud et ses voisins restent allumés, le reste
- *   s'estompe — la structure se lit d'un geste ;
- * - étiquettes : sélection toujours, hubs au zoom moyen, tout au zoom fort.
+ * - documents en carrés arrondis, brillance sur les disques.
  *
+ * « Obsidian » (lecture calme, façon graphe de vault) :
+ * - petits disques pleins uniformes (taille ∝ degré), AUCUNE dérive : le layout
+ *   se pose et s'arrête ; physique plus resserrée (clusters lisibles) ;
+ * - liens hairline très discrets ; pas de halo ni de vignette d'ambiance ;
+ * - étiquettes SOUS les nœuds, révélées progressivement au zoom (fondu).
+ *
+ * Commun : survol = « spotlight » (le voisinage reste allumé, le reste s'estompe).
  * Chargé en React.lazy (chunk séparé) ; budget 60 fps à ~350 nœuds tenu en
  * évitant shadowBlur de masse (halo = second disque translucide, pas d'ombre).
  */
@@ -32,6 +40,8 @@ interface GraphCanvasProps {
   /** Nœud à recentrer (action « Carte ») ; le graphe s'y déplace en douceur. */
   focusNodeId?: string | null;
   selectedNodeId?: string | null;
+  /** Style de rendu (défaut : constellation). */
+  styleMode?: GraphStyleMode;
 }
 
 /** Phase stable par nœud (dérive désynchronisée, déterministe par id). */
@@ -54,7 +64,10 @@ export default function GraphCanvas({
   onNodeClick,
   focusNodeId,
   selectedNodeId,
+  styleMode = 'constellation',
 }: GraphCanvasProps) {
+  const obsidian = styleMode === 'obsidian';
+  const radiusOf = obsidian ? nodeRadiusObsidian : nodeRadius;
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<GraphNode, GraphEdge> | undefined>(undefined);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -142,13 +155,15 @@ export default function GraphCanvas({
   }, [focusNodeId, graphData]);
 
   // Forces : écartement (anti-hairball) + DÉRIVE perpétuelle (constellation).
+  // En style Obsidian : physique plus resserrée (clusters) et AUCUNE dérive —
+  // le layout se pose puis s'arrête, comme le graphe d'un vault.
   useEffect(() => {
     const fg = graphRef.current;
     if (!fg) return;
-    fg.d3Force('charge')?.strength(-120);
-    fg.d3Force('link')?.distance(50);
+    fg.d3Force('charge')?.strength(obsidian ? -60 : -120);
+    fg.d3Force('link')?.distance(obsidian ? 38 : 50);
 
-    if (!reducedMotion) {
+    if (!reducedMotion && !obsidian) {
       // Force sinusoïdale minuscule, indépendante d'alpha : une fois le layout
       // posé (les autres forces s'éteignent avec alpha), elle seule subsiste et
       // fait « flotter » les nœuds autour de leur position d'équilibre.
@@ -163,11 +178,14 @@ export default function GraphCanvas({
       };
       float.initialize = () => undefined;
       fg.d3Force('float', float as never);
+    } else {
+      // Bascule vers Obsidian/reduced-motion : purger la dérive résiduelle.
+      fg.d3Force('float', null as never);
     }
 
     hasZoomedRef.current = false;
     fg.d3ReheatSimulation?.();
-  }, [graphData, reducedMotion]);
+  }, [graphData, reducedMotion, obsidian]);
 
   const labelDegreeThreshold = useMemo(() => {
     const degrees = graphData.nodes.map((n) => n.degree).sort((a, b) => b - a);
@@ -177,15 +195,17 @@ export default function GraphCanvas({
 
   return (
     <div ref={containerRef} className="relative h-full w-full">
-      {/* Vignette d'ambiance : légère lueur accent au centre, s'efface aux bords. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklab, var(--accent) 5%, transparent), transparent 70%)',
-        }}
-      />
+      {/* Vignette d'ambiance (constellation seulement — Obsidian reste plat). */}
+      {!obsidian && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklab, var(--accent) 5%, transparent), transparent 70%)',
+          }}
+        />
+      )}
       {size.width > 0 && (
         <ForceGraph2D<GraphNode, GraphEdge>
           ref={graphRef}
@@ -196,16 +216,17 @@ export default function GraphCanvas({
               graphRef.current?.zoomToFit(400, 40);
             }
           }}
-          // alphaMin=0 : la simulation ne s'arrête jamais — les forces de layout
-          // s'éteignent d'elles-mêmes (alpha→0) et seule la dérive subsiste.
-          d3AlphaMin={reducedMotion ? 0.001 : 0}
+          // Constellation : alphaMin=0, la simulation ne s'arrête jamais (les
+          // forces de layout s'éteignent, seule la dérive subsiste).
+          // Obsidian/reduced-motion : la simulation se pose puis S'ARRÊTE.
+          d3AlphaMin={reducedMotion || obsidian ? 0.001 : 0}
           d3VelocityDecay={0.35}
           width={size.width}
           height={size.height}
           backgroundColor="transparent"
           nodeRelSize={1}
           nodeVal={(node) => {
-            const r = nodeRadius(node.degree);
+            const r = radiusOf(node.degree);
             return r * r;
           }}
           nodeLabel={(node) => node.label}
@@ -217,13 +238,55 @@ export default function GraphCanvas({
           }}
           nodeCanvasObject={(node, ctx, globalScale) => {
             const n = node as ForceNode;
-            const radius = nodeRadius(n.degree);
-            const color = nodeColor(n, palette);
             const isSelected = selectedNodeId === n.id;
+            const isHovered = hoverRef.current === n.id;
             const lit = inSpotlight(n.id) || isSelected;
+            const color = nodeColor(n, palette);
             const x = n.x ?? 0;
             const y = n.y ?? 0;
+            const isHub = n.degree >= labelDegreeThreshold;
 
+            if (obsidian) {
+              // ── Style Obsidian : disque plein sobre, étiquette dessous ──
+              const radius = radiusOf(n.degree) * (isHovered ? 1.3 : 1);
+              ctx.save();
+              ctx.globalAlpha = lit ? 1 : 0.12;
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.arc(x, y, radius, 0, 2 * Math.PI);
+              ctx.fill();
+
+              if (isSelected) {
+                ctx.strokeStyle = palette.label;
+                ctx.lineWidth = 1.4 / globalScale;
+                ctx.beginPath();
+                ctx.arc(x, y, radius + 2 / globalScale, 0, 2 * Math.PI);
+                ctx.stroke();
+              }
+
+              // Étiquette : fondu progressif au zoom (les hubs émergent d'abord),
+              // survol/sélection toujours nettes. Pas de cartouche : texte nu.
+              const zoomAlpha = isHub
+                ? (globalScale - 0.9) / 0.8
+                : (globalScale - 1.5) / 0.9;
+              const labelAlpha =
+                isSelected || isHovered ? 1 : Math.max(0, Math.min(1, zoomAlpha));
+              if (lit && labelAlpha > 0.03) {
+                const fontSize = Math.max(2.2, 10 / globalScale);
+                const text = n.label.length > 34 ? `${n.label.slice(0, 33)}…` : n.label;
+                ctx.globalAlpha = (lit ? 1 : 0.12) * labelAlpha;
+                ctx.font = `${isSelected || isHovered ? '600 ' : ''}${fontSize}px Inter, sans-serif`;
+                ctx.fillStyle = palette.label;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(text, x, y + radius + 2.5 / globalScale + 1);
+              }
+              ctx.restore();
+              return;
+            }
+
+            // ── Style constellation (défaut) ──
+            const radius = radiusOf(n.degree);
             ctx.save();
             // Spotlight : hors du voisinage survolé, tout s'estompe.
             ctx.globalAlpha = lit ? 1 : 0.1;
@@ -269,8 +332,6 @@ export default function GraphCanvas({
 
             // Étiquettes : sélection/survol toujours, hubs au zoom moyen,
             // tout au zoom fort — jamais sur un nœud estompé.
-            const isHovered = hoverRef.current === n.id;
-            const isHub = n.degree >= labelDegreeThreshold;
             const showLabel =
               lit &&
               (isSelected ||
@@ -294,7 +355,7 @@ export default function GraphCanvas({
           }}
           nodePointerAreaPaint={(node, paintColor, ctx) => {
             const n = node as ForceNode;
-            const radius = nodeRadius(n.degree);
+            const radius = radiusOf(n.degree);
             ctx.fillStyle = paintColor;
             ctx.beginPath();
             ctx.arc(n.x ?? 0, n.y ?? 0, radius + 3, 0, 2 * Math.PI);
@@ -304,7 +365,7 @@ export default function GraphCanvas({
             const edge = link as GraphEdge & { source?: unknown; target?: unknown };
             const base = edgeColor(edge.relation, palette);
             const hover = hoverRef.current;
-            if (!hover) return withAlpha(base, 0.5);
+            if (!hover) return withAlpha(base, obsidian ? 0.25 : 0.5);
             const srcId =
               typeof edge.source === 'object' && edge.source
                 ? String((edge.source as ForceNode).id)
@@ -314,11 +375,13 @@ export default function GraphCanvas({
                 ? String((edge.target as ForceNode).id)
                 : String(edge.dst);
             const litEdge = srcId === hover || dstId === hover;
+            if (obsidian) return withAlpha(base, litEdge ? 0.8 : 0.04);
             return withAlpha(base, litEdge ? 0.9 : 0.05);
           }}
           linkWidth={(link) => {
             const edge = link as GraphEdge;
-            if (edge.relation === 'contredit') return 1.6;
+            if (edge.relation === 'contredit') return obsidian ? 1.3 : 1.6;
+            if (obsidian) return hoverRef.current ? 0.9 : 0.35;
             return hoverRef.current ? 1.1 : 0.5;
           }}
           linkLineDash={(link) =>

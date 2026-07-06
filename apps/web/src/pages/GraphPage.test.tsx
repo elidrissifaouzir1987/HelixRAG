@@ -29,11 +29,13 @@ vi.mock('./graph/GraphCanvas', () => ({
   default: ({
     data,
     onNodeClick,
+    styleMode,
   }: {
     data: { nodes: { id: string; label: string }[] };
     onNodeClick: (node: unknown) => void;
+    styleMode?: string;
   }) => (
-    <div data-testid="graph-canvas">
+    <div data-testid="graph-canvas" data-style={styleMode}>
       {data.nodes.map((node) => (
         <button key={node.id} type="button" onClick={() => onNodeClick(node)}>
           canvas:{node.label}
@@ -243,6 +245,43 @@ describe('GraphPage (004-graphe)', () => {
     expect(
       await screen.findByText(strings.graph.contradictionsLlmRequired),
     ).toBeInTheDocument();
+  });
+
+  it('bascule le style de rendu Constellation ↔ Obsidian et persiste le choix', async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem('omniscia-graph-style');
+    renderPage();
+
+    // Défaut : constellation, toggle présent en vue graphe.
+    const canvas = await screen.findByTestId('graph-canvas');
+    expect(canvas).toHaveAttribute('data-style', 'constellation');
+    const group = screen.getByRole('group', { name: strings.graph.styleToggleLabel });
+    const obsidianBtn = within(group).getByRole('button', {
+      name: strings.graph.styleObsidian,
+    });
+    expect(obsidianBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Bascule → prop du canvas + persistance localStorage.
+    await user.click(obsidianBtn);
+    expect(screen.getByTestId('graph-canvas')).toHaveAttribute('data-style', 'obsidian');
+    expect(obsidianBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('omniscia-graph-style')).toBe('obsidian');
+
+    // Le toggle de style disparaît en vue Liste (non pertinent).
+    await user.click(screen.getByRole('button', { name: strings.graph.viewList }));
+    expect(
+      screen.queryByRole('group', { name: strings.graph.styleToggleLabel }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('relit le style persisté au montage (obsidian)', async () => {
+    localStorage.setItem('omniscia-graph-style', 'obsidian');
+    renderPage();
+    expect(await screen.findByTestId('graph-canvas')).toHaveAttribute(
+      'data-style',
+      'obsidian',
+    );
+    localStorage.removeItem('omniscia-graph-style');
   });
 
   it('affiche le bandeau de troncature quand le graphe est tronqué', async () => {

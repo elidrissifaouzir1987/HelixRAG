@@ -729,6 +729,11 @@ export const strings = {
     viewList: 'Liste',
     viewToggleLabel: 'Choisir l’affichage du graphe',
 
+    // Style de rendu du canvas (constellation d’origine / lecture façon Obsidian)
+    styleToggleLabel: 'Choisir le style du graphe',
+    styleConstellation: 'Constellation',
+    styleObsidian: 'Obsidian',
+
     // Bandeau de troncature
     truncatedBanner: (shown: number) =>
       `${shown} nœuds les plus connectés affichés — affinez les filtres pour en voir davantage.`,

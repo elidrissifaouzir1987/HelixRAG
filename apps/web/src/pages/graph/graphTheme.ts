@@ -109,3 +109,8 @@ export function edgeColor(relation: GraphRelation, palette: GraphPalette): strin
 export function nodeRadius(degree: number): number {
   return Math.max(3, Math.min(14, 3 + Math.sqrt(Math.max(0, degree)) * 1.8));
 }
+
+/** Rayon en style Obsidian : points plus petits et plus resserrés (vault-like). */
+export function nodeRadiusObsidian(degree: number): number {
+  return Math.max(2, Math.min(9, 2 + Math.sqrt(Math.max(0, degree)) * 1.25));
+}
